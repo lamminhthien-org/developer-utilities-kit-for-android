@@ -2,13 +2,8 @@ name: Build & Release
 
 on:
   push:
-    branches:
-      - main
     tags:
       - "v*"
-  pull_request:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -143,6 +138,6 @@ jobs:
           tagName: v__VERSION__
           releaseName: "Developer Utilities Kit for Android v__VERSION__"
           releaseBody: "Cross-platform release builds for Developer Utilities Kit for Android."
-          releaseDraft: true
+          releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
