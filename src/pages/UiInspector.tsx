@@ -528,7 +528,7 @@ export function UiInspectorPage() {
     : [];
 
   return (
-    <div className="flex h-full flex-col gap-3 p-5">
+    <div className="flex h-full min-w-0 flex-col gap-3 overflow-y-auto p-5">
       {/* Header & Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -651,9 +651,9 @@ export function UiInspectorPage() {
           </button>
         </div>
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-12">
+        <div className="grid min-h-[420px] min-w-0 flex-1 grid-cols-1 gap-3 lg:min-h-0 lg:grid-cols-12">
           {/* Column 1: Screenshot Canvas with Interactive Overlay */}
-          <div className="flex min-h-[360px] flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white lg:col-span-4 dark:border-zinc-800 dark:bg-zinc-900/60">
+          <div className="flex min-h-[360px] min-w-0 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white lg:col-span-4 lg:min-h-0 dark:border-zinc-800 dark:bg-zinc-900/60">
             <div className="flex items-center justify-between border-b border-zinc-200 px-3 py-2 text-[11px] font-medium text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
               <span className="flex items-center gap-1.5">
                 <Smartphone className="h-3.5 w-3.5" />
@@ -799,7 +799,7 @@ export function UiInspectorPage() {
           </div>
 
           {/* Column 2: Searchable View Hierarchy Tree */}
-          <div className="flex min-h-[320px] flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white lg:col-span-4 dark:border-zinc-800 dark:bg-zinc-900/60">
+          <div className="flex min-h-[320px] min-w-0 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white lg:col-span-4 lg:min-h-0 dark:border-zinc-800 dark:bg-zinc-900/60">
             <div className="space-y-2 border-b border-zinc-200 p-2.5 dark:border-zinc-800">
               <div className="flex items-center justify-between text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                 <span className="flex items-center gap-1.5">
@@ -964,7 +964,7 @@ export function UiInspectorPage() {
           </div>
 
           {/* Column 3: Node Details Inspector */}
-          <div className="flex min-h-[320px] flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white lg:col-span-4 dark:border-zinc-800 dark:bg-zinc-900/60">
+          <div className="flex min-h-[320px] min-w-0 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white lg:col-span-4 lg:min-h-0 dark:border-zinc-800 dark:bg-zinc-900/60">
             <div className="flex items-center justify-between border-b border-zinc-200 px-3 py-2 text-[11px] font-medium text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
               <span>Node Details</span>
               {selectedNode && (
@@ -982,7 +982,7 @@ export function UiInspectorPage() {
                 Click a node on the screen or in the tree to inspect its attributes.
               </div>
             ) : (
-              <div className="flex-1 space-y-3 overflow-y-auto p-3 text-xs">
+              <div className="flex-1 space-y-3 overflow-auto p-3 text-xs">
                 {/* Summary Header */}
                 <div className="rounded-lg bg-zinc-50 p-2.5 dark:bg-zinc-950/60">
                   <div className="font-mono text-sm font-semibold text-zinc-900 dark:text-zinc-100">
