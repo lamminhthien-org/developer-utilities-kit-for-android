@@ -339,8 +339,32 @@ pub fn spawn_device_tracker(app: AppHandle, adb_bin: String) {
     });
 }
 
+fn is_wifi_connect_success(result: &CommandResult) -> bool {
+    let combined = format!("{}\n{}", result.stdout, result.stderr).to_lowercase();
+    if combined.contains("failed to connect")
+        || combined.contains("cannot connect")
+        || combined.contains("unable to connect")
+        || combined.contains("failed:")
+        || combined.contains("connection refused")
+    {
+        return false;
+    }
+    result.success
+        && (combined.contains("connected to") || combined.contains("already connected to"))
+}
+
+fn is_wifi_pair_success(result: &CommandResult) -> bool {
+    let combined = format!("{}\n{}", result.stdout, result.stderr).to_lowercase();
+    if combined.contains("failed") || combined.contains("error") {
+        return false;
+    }
+    result.success && combined.contains("successfully paired")
+}
+
 pub async fn wifi_connect(adb_bin: &str, address: &str) -> Result<CommandResult, String> {
-    run_adb(adb_bin, &["connect", address]).await
+    let mut res = run_adb(adb_bin, &["connect", address]).await?;
+    res.success = is_wifi_connect_success(&res);
+    Ok(res)
 }
 
 pub async fn wifi_disconnect(adb_bin: &str, address: &str) -> Result<CommandResult, String> {
@@ -352,7 +376,9 @@ pub async fn wifi_pair(
     address: &str,
     code: &str,
 ) -> Result<CommandResult, String> {
-    run_adb(adb_bin, &["pair", address, code]).await
+    let mut res = run_adb(adb_bin, &["pair", address, code]).await?;
+    res.success = is_wifi_pair_success(&res);
+    Ok(res)
 }
 
 #[cfg(test)]
@@ -407,5 +433,40 @@ Current Battery Service state:
 
         let status_only = "  level: 100\n  status: 5\n";
         assert_eq!(parse_battery(status_only), (Some(100), Some(true)));
+    }
+
+    #[test]
+    fn test_wifi_connect_and_pair_status() {
+        let failed = CommandResult {
+            success: true,
+            message: "ok".to_string(),
+            stdout: "failed to connect to '127.0.0.1:1': Connection refused".to_string(),
+            stderr: String::new(),
+        };
+        assert!(!is_wifi_connect_success(&failed));
+
+        let ok = CommandResult {
+            success: true,
+            message: "ok".to_string(),
+            stdout: "connected to 192.168.1.10:5555".to_string(),
+            stderr: String::new(),
+        };
+        assert!(is_wifi_connect_success(&ok));
+
+        let pair_fail = CommandResult {
+            success: true,
+            message: "ok".to_string(),
+            stdout: "Failed: Wrong password or connection was dropped.".to_string(),
+            stderr: String::new(),
+        };
+        assert!(!is_wifi_pair_success(&pair_fail));
+
+        let pair_ok = CommandResult {
+            success: true,
+            message: "ok".to_string(),
+            stdout: "Successfully paired to 192.168.1.10:37123 [guid=adb-123]".to_string(),
+            stderr: String::new(),
+        };
+        assert!(is_wifi_pair_success(&pair_ok));
     }
 }

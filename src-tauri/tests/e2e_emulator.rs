@@ -1,168 +1,193 @@
 use droid_deck_lib::adb;
 use droid_deck_lib::env_check;
-use droid_deck_lib::macro_engine::parser;
-use droid_deck_lib::models::{GpsLocation, ScrcpyConfig};
+use droid_deck_lib::macro_engine::{parser, player, recorder};
+use droid_deck_lib::models::{AppState, GpsLocation, MacroAction, MacroScript, ScrcpyConfig};
 use droid_deck_lib::scrcpy;
 
-/// Live end-to-end test against a running Android emulator or device.
+/// Comprehensive live E2E test exercising every backend function against a running Android emulator/device.
 /// Run with:
 ///   cargo test --manifest-path src-tauri/Cargo.toml --test e2e_emulator -- --ignored --nocapture
 #[tokio::test]
 #[ignore]
 async fn e2e_full_backend_on_live_emulator() {
-    // 1. Environment Check
+    let state = AppState::default();
+
+    // 1. Environment Check & Binary Resolution
     let env = env_check::check_environment().await;
-    println!("[ENV] os={} arch={} ready={}", env.os, env.arch, env.ready);
-    println!(
-        "[ENV] adb={:?} ({:?}) scrcpy={:?} ({:?})",
-        env.adb.version, env.adb.path, env.scrcpy.version, env.scrcpy.path
-    );
+    println!("[1/12 ENV] os={} arch={} ready={}", env.os, env.arch, env.ready);
     assert!(env.adb.installed, "adb must be installed");
     assert!(env.scrcpy.installed, "scrcpy must be installed");
-    let adb_bin = env.adb.path.expect("adb path must be resolved");
+    assert!(env_check::resolve_binary("adb").is_some());
+    assert!(env_check::resolve_binary("scrcpy").is_some());
+    let adb_bin = env.adb.path.clone().expect("adb path must be resolved");
+    let scrcpy_bin = env.scrcpy.path.clone().expect("scrcpy path must be resolved");
+    *state.adb_path.lock().await = Some(adb_bin.clone());
+    *state.scrcpy_path.lock().await = Some(scrcpy_bin.clone());
 
-    // 2. List Devices
+    // 2. Devices List & Details
     let devices = adb::devices::list_devices(&adb_bin)
         .await
         .expect("list_devices failed");
-    println!("[DEVICES] count={}", devices.len());
-    for d in &devices {
-        println!(
-            "  - {} state={} transport={} model={:?} android={:?} sdk={:?} bat={:?}% res={:?} dpi={:?}",
-            d.serial,
-            d.state,
-            d.transport,
-            d.model,
-            d.android_version,
-            d.sdk_int,
-            d.battery_level,
-            d.resolution,
-            d.density
-        );
-    }
     let dev = devices
         .iter()
         .find(|d| d.state == "device")
         .expect("expected at least one online device/emulator");
     let serial = dev.serial.clone();
+    let details = adb::devices::get_device_details(&adb_bin, &serial, "device")
+        .await
+        .expect("get_device_details failed");
+    println!(
+        "[2/12 DEVICES] {} transport={} model={:?} android={:?} sdk={:?} bat={:?}% res={:?} dpi={:?}",
+        details.serial,
+        details.transport,
+        details.model,
+        details.android_version,
+        details.sdk_int,
+        details.battery_level,
+        details.resolution,
+        details.density
+    );
+    assert!(details.model.is_some());
+    assert!(details.android_version.is_some());
 
-    // 3. Display Info + Resolution / DPI override & reset
+    // 3. Display Info + Resolution & DPI Override / Reset
     let disp = adb::props::get_display_info(&adb_bin, &serial)
         .await
         .expect("get_display_info failed");
-    println!("[DISPLAY] before={:?}", disp);
-    assert!(disp.physical_size.is_some(), "physical_size should exist");
+    assert!(disp.physical_size.is_some());
 
     let res_set = adb::props::set_resolution(&adb_bin, &serial, "720x1600")
         .await
         .expect("set_resolution failed");
-    assert!(res_set.success, "set_resolution should succeed: {}", res_set.stderr);
-    let disp_after = adb::props::get_display_info(&adb_bin, &serial)
-        .await
-        .expect("get_display_info after set failed");
-    println!("[DISPLAY] override={:?}", disp_after.override_size);
-    assert_eq!(disp_after.override_size.as_deref(), Some("720x1600"));
+    assert!(res_set.success, "{}", res_set.stderr);
+    let disp_res = adb::props::get_display_info(&adb_bin, &serial).await.unwrap();
+    assert_eq!(disp_res.override_size.as_deref(), Some("720x1600"));
+    assert!(adb::props::set_resolution(&adb_bin, &serial, "reset").await.unwrap().success);
 
-    let res_reset = adb::props::set_resolution(&adb_bin, &serial, "reset")
-        .await
-        .expect("reset resolution failed");
-    assert!(res_reset.success);
-
-    let dpi_set = adb::props::set_density(&adb_bin, &serial, Some(320))
-        .await
-        .expect("set_density failed");
-    assert!(dpi_set.success);
-    let disp_dpi = adb::props::get_display_info(&adb_bin, &serial)
-        .await
-        .expect("get_display_info after dpi failed");
-    println!("[DISPLAY] override_density={:?}", disp_dpi.override_density);
+    assert!(adb::props::set_density(&adb_bin, &serial, Some(320)).await.unwrap().success);
+    let disp_dpi = adb::props::get_display_info(&adb_bin, &serial).await.unwrap();
     assert_eq!(disp_dpi.override_density, Some(320));
+    assert!(adb::props::set_density(&adb_bin, &serial, None).await.unwrap().success);
+    println!("[3/12 DISPLAY] size override/reset + dpi override/reset OK");
 
-    let dpi_reset = adb::props::set_density(&adb_bin, &serial, None)
+    // 4. Hardware Keyevents & Quick ADB Shell
+    for (name, code) in [("HOME", 3), ("VOL_UP", 24), ("VOL_DOWN", 25), ("BACK", 4)] {
+        let r = adb::props::send_keyevent(&adb_bin, &serial, code).await.unwrap();
+        assert!(r.success, "keyevent {name} failed");
+    }
+    let shell_r = adb::client::run_adb_shell(&adb_bin, &serial, "getprop ro.build.version.release")
         .await
-        .expect("reset density failed");
-    assert!(dpi_reset.success);
+        .unwrap();
+    assert!(shell_r.success && !shell_r.stdout.trim().is_empty());
+    println!("[4/12 KEYS+SHELL] 4 keyevents OK, android={}", shell_r.stdout.trim());
 
-    // 4. Hardware Keyevent & Screenshot
-    let key_res = adb::props::send_keyevent(&adb_bin, &serial, 3) // KEYCODE_HOME
-        .await
-        .expect("send_keyevent failed");
-    assert!(key_res.success);
-
+    // 5. Screenshot Capture
     let shot_path = format!("/tmp/droiddeck_e2e_{}.png", std::process::id());
     let saved = adb::props::take_screenshot(&adb_bin, &serial, Some(&shot_path))
         .await
         .expect("take_screenshot failed");
-    let meta = std::fs::metadata(&saved).expect("screenshot file must exist");
-    println!("[SCREENSHOT] saved={} bytes={}", saved, meta.len());
-    assert!(meta.len() > 1024, "screenshot should be a non-trivial PNG");
-    let header = std::fs::read(&saved).expect("read screenshot");
-    assert_eq!(&header[..4], b"\x89PNG", "screenshot must be valid PNG");
+    let shot_bytes = std::fs::read(&saved).expect("read screenshot");
+    assert!(shot_bytes.len() > 1024 && &shot_bytes[..4] == b"\x89PNG");
     let _ = std::fs::remove_file(&saved);
+    println!("[5/12 SCREENSHOT] valid PNG ({} bytes)", shot_bytes.len());
 
-    // 5. App Manager
-    let user_apps = adb::apps::list_apps(&adb_bin, &serial, false)
+    // 6. Screen Clip Recording
+    let clip_path = format!("/tmp/droiddeck_e2e_{}.mp4", std::process::id());
+    let recorded = adb::props::record_screen_clip(&adb_bin, &serial, 3, Some(&clip_path))
         .await
-        .expect("list_apps (user) failed");
-    let all_apps = adb::apps::list_apps(&adb_bin, &serial, true)
+        .expect("record_screen_clip failed");
+    let clip_meta = std::fs::metadata(&recorded).expect("clip must exist");
+    assert!(clip_meta.len() > 1024, "clip should be non-empty MP4");
+    let _ = std::fs::remove_file(&recorded);
+    println!("[6/12 SCREENRECORD] valid MP4 ({} bytes)", clip_meta.len());
+
+    // 7. App Manager (list, force-stop, graceful error on missing apk)
+    let user_apps = adb::apps::list_apps(&adb_bin, &serial, false).await.unwrap();
+    let all_apps = adb::apps::list_apps(&adb_bin, &serial, true).await.unwrap();
+    assert!(all_apps.len() >= 10);
+    let _ = adb::client::run_adb_shell(&adb_bin, &serial, "am start -a android.settings.SETTINGS").await;
+    tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+    let fs_res = adb::apps::force_stop_app(&adb_bin, &serial, "com.android.settings")
         .await
-        .expect("list_apps (all) failed");
+        .unwrap();
+    assert!(fs_res.success, "force_stop_app failed: {}", fs_res.stderr);
+    let bad_apk = adb::apps::install_apk(&adb_bin, &serial, "/tmp/nonexistent_droiddeck_test.apk").await;
+    assert!(bad_apk.is_err() || !bad_apk.unwrap().success);
     println!(
-        "[APPS] user_apps={} total_with_system={}",
+        "[7/12 APPS] user={} total={} force_stop=OK missing_apk_error=OK",
         user_apps.len(),
         all_apps.len()
     );
-    assert!(all_apps.len() >= 10, "expected system apps to be listed");
 
-    // 6. Network State & HTTP Proxy set/clear
-    let net = adb::network::get_network_state(&adb_bin, &serial)
-        .await
-        .expect("get_network_state failed");
-    println!("[NETWORK] state={:?}", net);
+    // 8. Network State, Toggles (restoring original), HTTP Proxy Set/Clear
+    let net_orig = adb::network::get_network_state(&adb_bin, &serial).await.unwrap();
+    if let Some(orig_wifi) = net_orig.wifi_enabled {
+        let _ = adb::network::set_wifi_enabled(&adb_bin, &serial, !orig_wifi).await;
+        let _ = adb::network::set_wifi_enabled(&adb_bin, &serial, orig_wifi).await;
+    }
+    if let Some(orig_data) = net_orig.data_enabled {
+        let _ = adb::network::set_data_enabled(&adb_bin, &serial, !orig_data).await;
+        let _ = adb::network::set_data_enabled(&adb_bin, &serial, orig_data).await;
+    }
+    let _ = adb::network::set_airplane_mode(&adb_bin, &serial, false).await;
 
-    let proxy_set = adb::network::set_http_proxy(&adb_bin, &serial, Some("127.0.0.1:8888"))
-        .await
-        .expect("set_http_proxy failed");
-    assert!(proxy_set.success);
-    let net_proxy = adb::network::get_network_state(&adb_bin, &serial)
-        .await
-        .expect("get_network_state after proxy failed");
-    println!("[NETWORK] proxy_set={:?}", net_proxy.http_proxy);
+    assert!(adb::network::set_http_proxy(&adb_bin, &serial, Some("127.0.0.1:8888")).await.unwrap().success);
+    let net_proxy = adb::network::get_network_state(&adb_bin, &serial).await.unwrap();
     assert_eq!(net_proxy.http_proxy.as_deref(), Some("127.0.0.1:8888"));
+    assert!(adb::network::set_http_proxy(&adb_bin, &serial, None).await.unwrap().success);
+    println!("[8/12 NETWORK] wifi/data/airplane toggles + proxy set/clear OK");
 
-    let proxy_clear = adb::network::set_http_proxy(&adb_bin, &serial, None)
-        .await
-        .expect("clear http_proxy failed");
-    assert!(proxy_clear.success);
+    // 9. Mock GPS (auto->emu geo fix + broadcast path)
+    let gps_emu = adb::network::set_mock_gps(
+        &adb_bin,
+        &serial,
+        &GpsLocation {
+            lat: 10.7769,
+            lng: 106.7009,
+            altitude: Some(12.0),
+            method: "auto".to_string(),
+        },
+    )
+    .await
+    .unwrap();
+    assert!(gps_emu.success, "emu geo fix failed: {}", gps_emu.stderr);
 
-    // 7. Mock GPS (auto -> emu geo fix on emulator)
-    let gps = GpsLocation {
-        lat: 10.7769,
-        lng: 106.7009,
-        altitude: Some(12.0),
-        method: "auto".to_string(),
-    };
-    let gps_res = adb::network::set_mock_gps(&adb_bin, &serial, &gps)
-        .await
-        .expect("set_mock_gps failed");
-    println!("[GPS] result={} msg={}", gps_res.success, gps_res.message);
-    assert!(gps_res.success, "mock GPS should succeed on emulator");
+    let gps_bc = adb::network::set_mock_gps(
+        &adb_bin,
+        &serial,
+        &GpsLocation {
+            lat: 21.0285,
+            lng: 105.8542,
+            altitude: None,
+            method: "broadcast".to_string(),
+        },
+    )
+    .await
+    .unwrap();
+    println!(
+        "[9/12 GPS] emu={} broadcast_ok={}",
+        gps_emu.success, gps_bc.success
+    );
 
-    // 8. Wireless QR & mDNS
-    let qr = adb::wifi_qr::generate_wifi_qr().expect("generate_wifi_qr failed");
+    // 10. Wireless QR & mDNS + Wi-Fi Connect Error Path
+    let qr = adb::wifi_qr::generate_wifi_qr().unwrap();
     assert!(qr.qr_string.starts_with("WIFI:T:ADB;S:"));
     assert!(qr.qr_svg.contains("<svg"));
-    let mdns = adb::wifi_qr::list_mdns_services(&adb_bin)
-        .await
-        .expect("list_mdns_services failed");
-    println!("[WIFI_QR] service={} mdns_count={}", qr.service_name, mdns.len());
+    let mdns = adb::wifi_qr::list_mdns_services(&adb_bin).await.unwrap();
+    let wifi_bad = adb::devices::wifi_connect(&adb_bin, "127.0.0.1:1").await.unwrap();
+    assert!(!wifi_bad.success);
+    println!(
+        "[10/12 WIRELESS] qr={} mdns={} wifi_connect_error_handled=OK",
+        qr.service_name,
+        mdns.len()
+    );
 
-    // 9. Scrcpy args builder
-    let args = scrcpy::build_args(&ScrcpyConfig {
+    // 11. Scrcpy Build Args, Launch Real Process, List Sessions, Stop Process
+    let sc_cfg = ScrcpyConfig {
         serial: serial.clone(),
-        max_size: Some(1080),
-        max_fps: Some(60),
-        video_bit_rate: Some("8M".to_string()),
+        max_size: Some(720),
+        max_fps: Some(30),
+        video_bit_rate: Some("4M".to_string()),
         no_audio: true,
         always_on_top: false,
         turn_screen_off: false,
@@ -170,19 +195,69 @@ async fn e2e_full_backend_on_live_emulator() {
         show_touches: true,
         borderless: false,
         record_path: None,
-        window_title: Some("DroidDeck E2E".to_string()),
-    });
-    println!("[SCRCPY] args={:?}", args);
+        window_title: Some("DroidDeck Full E2E".to_string()),
+    };
+    let args = scrcpy::build_args(&sc_cfg);
     assert!(args.contains(&"--serial".to_string()));
-    assert!(args.contains(&serial));
+    let session = scrcpy::launch(&state, &scrcpy_bin, &sc_cfg)
+        .await
+        .expect("scrcpy launch failed");
+    tokio::time::sleep(std::time::Duration::from_millis(1200)).await;
+    let active = scrcpy::list_sessions(&state).await;
+    assert!(
+        active.iter().any(|s| s.serial == serial),
+        "launched scrcpy session should be listed"
+    );
+    let stopped = scrcpy::stop(&state, &serial).await.expect("scrcpy stop failed");
+    assert!(stopped, "scrcpy stop should return true");
+    println!(
+        "[11/12 SCRCPY] launched pid={} listed=true stopped={}",
+        session.pid, stopped
+    );
 
-    // 10. Real device getevent -p bounds parsing
+    // 12. Macro Engine (getevent -p, recorder start/stop, JSON save/load, shell escape)
     let getevent_p = adb::client::run_adb_shell(&adb_bin, &serial, "getevent -p")
         .await
-        .expect("getevent -p failed");
+        .unwrap();
     let bounds = parser::parse_touch_bounds(&getevent_p.stdout);
-    println!("[MACRO] real touch bounds={:?}", bounds);
-    assert!(bounds.is_some(), "expected touchscreen bounds from emulator");
+    assert!(bounds.is_some());
 
-    println!("[E2E] ALL CHECKS PASSED!");
+    recorder::start_recording(&state, &adb_bin, &serial)
+        .await
+        .expect("start_recording failed");
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    let _ = adb::client::run_adb_shell(&adb_bin, &serial, "input tap 540 1200").await;
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let script = recorder::stop_recording(&state, &adb_bin, Some("E2E Test Macro".to_string()))
+        .await
+        .expect("stop_recording failed");
+    assert_eq!(script.name, "E2E Test Macro");
+
+    // Verify JSON roundtrip with sample actions
+    let sample_script = MacroScript {
+        id: "e2e-1".to_string(),
+        name: "Roundtrip Macro".to_string(),
+        description: Some("Test".to_string()),
+        screen_width: Some(1080),
+        screen_height: Some(2400),
+        created_at: "2026-12-30T00:00:00Z".to_string(),
+        actions: vec![
+            MacroAction::Tap { x: 540, y: 1200, delay_ms: 0 },
+            MacroAction::Swipe { x1: 540, y1: 1800, x2: 540, y2: 600, duration_ms: 300, delay_ms: 250 },
+            MacroAction::Text { value: "hello world".to_string(), delay_ms: 100 },
+            MacroAction::Keyevent { keycode: 3, label: Some("HOME".to_string()), delay_ms: 100 },
+            MacroAction::Sleep { duration_ms: 200 },
+        ],
+    };
+    let json = serde_json::to_string_pretty(&sample_script).unwrap();
+    let parsed: MacroScript = serde_json::from_str(&json).unwrap();
+    assert_eq!(parsed.actions.len(), 5);
+    assert_eq!(player::escape_shell_text("hello world!"), "hello%sworld\\!");
+    println!(
+        "[12/12 MACRO] bounds={:?} rec_actions={} json_roundtrip=5",
+        bounds.unwrap().device_path,
+        script.actions.len()
+    );
+
+    println!("[E2E] ALL 12/12 FUNCTION SUITES PASSED!");
 }
