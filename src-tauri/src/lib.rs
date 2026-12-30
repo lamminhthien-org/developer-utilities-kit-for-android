@@ -62,6 +62,11 @@ pub fn run() {
             commands::set_airplane_mode,
             commands::set_http_proxy,
             commands::set_mock_gps,
+            commands::get_network_throttle,
+            commands::set_network_throttle,
+            commands::reset_network_throttle,
+            commands::start_network_drop_sim,
+            commands::stop_network_drop_sim,
             // Macro Engine
             commands::start_macro_recording,
             commands::stop_macro_recording,

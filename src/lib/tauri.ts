@@ -17,7 +17,10 @@ import type {
   MacroScript,
   MdnsService,
   MetroStatus,
+  NetworkDropConfig,
+  NetworkDropEvent,
   NetworkState,
+  NetworkThrottleStatus,
   ExternalProxyTools,
   ProxyCaptureEntry,
   ProxyStatus,
@@ -133,6 +136,18 @@ export const api = {
     invoke<CommandResult>("set_http_proxy", { serial, proxy }),
   setMockGps: (serial: string, location: GpsLocation) =>
     invoke<CommandResult>("set_mock_gps", { serial, location }),
+  getNetworkThrottle: (serial: string) =>
+    invoke<NetworkThrottleStatus>("get_network_throttle", { serial }),
+  setNetworkThrottle: (
+    serial: string,
+    speed: string | null,
+    delay: string | null,
+  ) => invoke<NetworkThrottleStatus>("set_network_throttle", { serial, speed, delay }),
+  resetNetworkThrottle: (serial: string) =>
+    invoke<NetworkThrottleStatus>("reset_network_throttle", { serial }),
+  startNetworkDropSim: (config: NetworkDropConfig) =>
+    invoke<void>("start_network_drop_sim", { config }),
+  stopNetworkDropSim: () => invoke<void>("stop_network_drop_sim"),
 
   // Macro Engine
   startMacroRecording: (serial: string) =>
@@ -239,4 +254,8 @@ export const api = {
     cb: (entry: ProxyCaptureEntry) => void,
   ): Promise<UnlistenFn> =>
     listen<ProxyCaptureEntry>("proxy-entry-event", (e) => cb(e.payload)),
+  onNetworkDropEvent: (
+    cb: (evt: NetworkDropEvent) => void,
+  ): Promise<UnlistenFn> =>
+    listen<NetworkDropEvent>("network-drop-event", (e) => cb(e.payload)),
 };
