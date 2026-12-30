@@ -7,6 +7,7 @@ import { api } from "./lib/tauri";
 import { AppsPage } from "./pages/Apps";
 import { ControlPage } from "./pages/Control";
 import { DevicesPage } from "./pages/Devices";
+import { EventLogPage } from "./pages/EventLog";
 import { MacrosPage } from "./pages/Macros";
 import { MonitorPage } from "./pages/Monitor";
 import { NetworkCapturePage } from "./pages/NetworkCapture";
@@ -202,6 +203,8 @@ export function App() {
         return <MonitorPage />;
       case "shell-logs":
         return <ShellLogsPage />;
+      case "event-log":
+        return <EventLogPage />;
       case "network-gps":
         return <NetworkGpsPage />;
       case "network-capture":

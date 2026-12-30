@@ -1,5 +1,35 @@
 # Release Notes — Developer Utilities Kit for Android
 
+## v0.3.0 — Event Log & ADB Command History
+
+**Date:** 2026-12-30
+
+### Highlights
+
+- **Event Log & ADB Command History (`src-tauri/src/event_log.rs`, `src/pages/EventLog.tsx`)**:
+  - Automatically records **every ADB command line input**, `stdout`, `stderr`, exit code, duration (ms), device serial, and timestamp into daily rotating JSONL files (`event-log-YYYY-MM-DD.jsonl`).
+  - Instruments `adb::client::run_adb`, `run_adb_bytes` (logs byte count without dumping raw binary output), `run_adb_shell`, `macro_engine::player::run_adb_input`, `adb::wifi_qr::run_adb_cmd`, and `adb::emulator::launch_avd`.
+  - Streams new events live to the UI over the `event-log-entry` Tauri event channel.
+- **7-Day Retention & 100 MB Safety Cap**:
+  - Automatically prunes daily log files older than **7 days**.
+  - Enforces a **100 MB** (`104,857,600` bytes) total disk safety cap across retained log files, deleting the oldest files first (and trimming an oversized single daily file to the newest complete JSONL lines).
+  - Caps individual `stdout`/`stderr` capture at 64 KB per entry with explicit truncation badges.
+- **Download Event Log as Gzip (`.jsonl.gz`)**:
+  - Added `export_event_logs_gzip` using `flate2` to export retained or filtered event logs as a `.jsonl.gz` archive via a native Save dialog, displaying entry count and raw → compressed size savings.
+- **Event Log UI Page**:
+  - New **Event Log** sidebar page with live/pause toggle, storage & retention progress bar, search, category pills (`All`, `ADB`, `Emulator`, `App`, `System`), status filter (`OK` / `Failed`), device filter, time window (`Today` / `3 days` / `7 days`), split command inspector, copy buttons, `.gz` export, and clear logs.
+- **Version Sync**:
+  - Bumped version to `0.3.0` across `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json`.
+
+### Verification
+
+- **Frontend build**: `npm run build` (`tsc && vite build`) passed.
+- **Rust unit tests**: `cargo test --manifest-path src-tauri/Cargo.toml` — **52 passed, 0 failed** (including 4 new `event_log::tests::*` tests covering serial extraction/formatting, 7-day retention pruning, max total bytes cap pruning, and gzip export roundtrip).
+- **Live E2E test (`e2e_full_backend_on_live_emulator`)**: Passed **16/16 function suites** on Android 17 emulator `emulator-5554` (`Medium_Phone`), automatically capturing **74 ADB command entries** (79.6 KB raw → 12.1 KB gzipped, **84.8% smaller**).
+- **Screenshot**: Added [docs/screenshots/emulator_live_control.png](docs/screenshots/emulator_live_control.png).
+
+---
+
 ## v0.2.1 — AVD Fresh Boot, Proxy Reset Fix & Context Menu Guard
 
 **Date:** 2026-12-30

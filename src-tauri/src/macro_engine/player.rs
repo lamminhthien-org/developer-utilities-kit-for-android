@@ -52,18 +52,60 @@ async fn interruptible_sleep(duration_ms: u64, stop_rx: &mut watch::Receiver<boo
 }
 
 async fn run_adb_input(adb_bin: &str, serial: &str, input_args: &[String]) -> Result<(), String> {
+    let started = std::time::Instant::now();
+    let mut full_args: Vec<String> = vec![
+        "-s".to_string(),
+        serial.to_string(),
+        "shell".to_string(),
+        "input".to_string(),
+    ];
+    full_args.extend(input_args.iter().cloned());
+    let arg_refs: Vec<&str> = full_args.iter().map(|s| s.as_str()).collect();
+    let command_str = crate::event_log::format_command(adb_bin, &arg_refs);
+
     let mut cmd = Command::new(adb_bin);
     cmd.args(["-s", serial, "shell", "input"]);
     cmd.args(input_args);
 
-    let output = cmd
-        .output()
-        .await
-        .map_err(|e| format!("Failed to run adb shell input: {e}"))?;
+    let output = match cmd.output().await {
+        Ok(o) => o,
+        Err(e) => {
+            let err_msg = format!("Failed to run adb shell input: {e}");
+            crate::event_log::record(
+                "adb",
+                "macro_input",
+                Some(serial.to_string()),
+                command_str,
+                full_args,
+                "",
+                &err_msg,
+                None,
+                false,
+                started.elapsed().as_millis() as u64,
+                None,
+            );
+            return Err(err_msg);
+        }
+    };
 
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    let success = output.status.success();
+    crate::event_log::record(
+        "adb",
+        "macro_input",
+        Some(serial.to_string()),
+        command_str,
+        full_args,
+        &stdout,
+        &stderr,
+        output.status.code(),
+        success,
+        started.elapsed().as_millis() as u64,
+        None,
+    );
+
+    if !success {
         let msg = if !stderr.is_empty() { stderr } else { stdout };
         return Err(format!("adb input failed: {msg}"));
     }

@@ -293,9 +293,28 @@ pub async fn launch_avd(
     #[cfg(target_os = "windows")]
     cmd.creation_flags(CREATE_NO_WINDOW);
 
-    let child = cmd
-        .spawn()
-        .map_err(|e| format!("Failed to launch emulator ({bin}): {e}"))?;
+    let arg_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+    let cmd_str = crate::event_log::format_command(&bin, &arg_refs);
+    let child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => {
+            let err_msg = format!("Failed to launch emulator ({bin}): {e}");
+            crate::event_log::record(
+                "emulator",
+                "launch_avd",
+                None,
+                cmd_str,
+                args,
+                "",
+                &err_msg,
+                None,
+                false,
+                0,
+                Some(format!("avd={name}")),
+            );
+            return Err(err_msg);
+        }
+    };
     let pid = child.id();
 
     let mut flags = Vec::new();
@@ -310,6 +329,19 @@ pub async fn launch_avd(
     } else {
         format!("Launched AVD '{name}' with {} (PID {pid})", flags.join(" "))
     };
+    crate::event_log::record(
+        "emulator",
+        "launch_avd",
+        None,
+        cmd_str,
+        args,
+        &message,
+        "",
+        Some(0),
+        true,
+        0,
+        Some(format!("pid={pid}")),
+    );
 
     Ok(CommandResult {
         success: true,

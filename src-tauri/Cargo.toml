@@ -1,6 +1,6 @@
 [package]
 name = "developer-utilities-kit-for-android"
-version = "0.2.1"
+version = "0.3.0"
 description = "Lightweight cross-platform Android Debug toolkit built with Tauri v2"
 authors = ["Developer Utilities Kit for Android"]
 edition = "2021"
@@ -28,6 +28,7 @@ dirs = "5"
 chrono = { version = "0.4", features = ["serde"] }
 base64 = "0.22"
 uuid = { version = "1", features = ["v4"] }
+flate2 = "1"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["full", "test-util"] }

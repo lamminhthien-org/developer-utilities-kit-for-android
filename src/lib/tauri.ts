@@ -8,6 +8,9 @@ import type {
   DeviceMetrics,
   DisplayInfo,
   EnvStatus,
+  EventLogEntry,
+  EventLogExportResult,
+  EventLogStats,
   GpsLocation,
   LogcatConfig,
   LogcatEntry,
@@ -235,6 +238,58 @@ export const api = {
     invoke<ExternalProxyTools>("start_mitmproxy_capture", { port }),
   stopMitmproxyCapture: () => invoke<void>("stop_mitmproxy_capture"),
 
+  // Event Log & ADB Command Log
+  getEventLogs: (params?: {
+    limit?: number;
+    category?: string;
+    search?: string;
+    successOnly?: boolean;
+    failedOnly?: boolean;
+    serial?: string;
+    days?: number;
+  }) =>
+    invoke<EventLogEntry[]>("get_event_logs", {
+      limit: params?.limit ?? 500,
+      category: params?.category ?? null,
+      search: params?.search ?? null,
+      successOnly: params?.successOnly ?? false,
+      failedOnly: params?.failedOnly ?? false,
+      serial: params?.serial ?? null,
+      days: params?.days ?? null,
+    }),
+  getEventLogStats: () => invoke<EventLogStats>("get_event_log_stats"),
+  exportEventLogsGzip: (params?: {
+    savePath?: string | null;
+    days?: number | null;
+    category?: string | null;
+    search?: string | null;
+    serial?: string | null;
+  }) =>
+    invoke<EventLogExportResult>("export_event_logs_gzip", {
+      savePath: params?.savePath ?? null,
+      days: params?.days ?? null,
+      category: params?.category ?? null,
+      search: params?.search ?? null,
+      serial: params?.serial ?? null,
+    }),
+  clearEventLogs: () => invoke<EventLogStats>("clear_event_logs"),
+  recordAppEvent: (params: {
+    category: string;
+    action: string;
+    command: string;
+    message?: string;
+    success?: boolean;
+    serial?: string | null;
+  }) =>
+    invoke<EventLogEntry>("record_app_event", {
+      category: params.category,
+      action: params.action,
+      command: params.command,
+      message: params.message ?? null,
+      success: params.success ?? true,
+      serial: params.serial ?? null,
+    }),
+
   // Events
   onDevicesChanged: (cb: (devices: DeviceInfo[]) => void): Promise<UnlistenFn> =>
     listen<DeviceInfo[]>("devices-changed", (e) => cb(e.payload)),
@@ -258,4 +313,8 @@ export const api = {
     cb: (evt: NetworkDropEvent) => void,
   ): Promise<UnlistenFn> =>
     listen<NetworkDropEvent>("network-drop-event", (e) => cb(e.payload)),
+  onEventLogEntry: (
+    cb: (entry: EventLogEntry) => void,
+  ): Promise<UnlistenFn> =>
+    listen<EventLogEntry>("event-log-entry", (e) => cb(e.payload)),
 };
