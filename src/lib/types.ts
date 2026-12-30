@@ -51,6 +51,34 @@ export interface DisplayInfo {
   overrideDensity: number | null;
 }
 
+export interface CutoutOverlay {
+  packageName: string;
+  enabled: boolean;
+  label: string;
+}
+
+export interface ScreenSimState {
+  physicalSize: string | null;
+  overrideSize: string | null;
+  physicalDensity: number | null;
+  overrideDensity: number | null;
+  activeCutoutOverlay: string | null;
+  availableCutouts: CutoutOverlay[];
+  densityBucket: string | null;
+  viewportDp: string | null;
+  smallestWidthDp: number | null;
+}
+
+export interface ScreenSimApplyResult {
+  success: boolean;
+  resolutionApplied: boolean;
+  densityApplied: boolean;
+  cutoutApplied: boolean;
+  cutoutWarning: string | null;
+  messages: string[];
+  state: ScreenSimState;
+}
+
 export interface ScreenPreview {
   dataUrl: string;
   width: number;
@@ -292,6 +320,7 @@ export type AppPage =
   | "setup"
   | "devices"
   | "control"
+  | "screen-sim"
   | "apps"
   | "monitor"
   | "shell-logs"

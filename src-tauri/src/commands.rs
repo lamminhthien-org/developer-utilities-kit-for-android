@@ -137,6 +137,57 @@ pub async fn set_density(
     adb::props::set_density(&adb_bin, &serial, density).await
 }
 
+// ---------------- Screen Simulator ----------------
+
+#[tauri::command]
+pub async fn get_screen_sim_state(
+    state: State<'_, AppState>,
+    serial: String,
+) -> Result<ScreenSimState, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::screen_sim::get_screen_sim_state(&adb_bin, &serial).await
+}
+
+#[tauri::command]
+pub async fn apply_screen_config(
+    state: State<'_, AppState>,
+    serial: String,
+    width: Option<i32>,
+    height: Option<i32>,
+    density: Option<i32>,
+    cutout_overlay: Option<String>,
+) -> Result<ScreenSimApplyResult, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::screen_sim::apply_screen_config(
+        &adb_bin,
+        &serial,
+        width,
+        height,
+        density,
+        cutout_overlay.as_deref(),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn set_cutout_overlay(
+    state: State<'_, AppState>,
+    serial: String,
+    overlay_package: Option<String>,
+) -> Result<CommandResult, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::screen_sim::set_cutout_overlay(&adb_bin, &serial, overlay_package.as_deref()).await
+}
+
+#[tauri::command]
+pub async fn reset_screen_config(
+    state: State<'_, AppState>,
+    serial: String,
+) -> Result<ScreenSimApplyResult, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::screen_sim::reset_screen_config(&adb_bin, &serial).await
+}
+
 #[tauri::command]
 pub async fn send_keyevent(
     state: State<'_, AppState>,

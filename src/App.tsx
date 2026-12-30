@@ -11,6 +11,7 @@ import { MacrosPage } from "./pages/Macros";
 import { MonitorPage } from "./pages/Monitor";
 import { NetworkGpsPage } from "./pages/NetworkGps";
 import { RnDebugPage } from "./pages/RnDebug";
+import { ScreenSimPage } from "./pages/ScreenSim";
 import { SetupPage } from "./pages/Setup";
 import { ShellLogsPage } from "./pages/ShellLogs";
 import { useDevicesStore } from "./store/devices";
@@ -177,6 +178,8 @@ export function App() {
         return <DevicesPage />;
       case "control":
         return <ControlPage />;
+      case "screen-sim":
+        return <ScreenSimPage />;
       case "apps":
         return <AppsPage />;
       case "monitor":

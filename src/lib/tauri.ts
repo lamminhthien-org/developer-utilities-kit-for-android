@@ -20,6 +20,8 @@ import type {
   NetworkState,
   RnLogEntry,
   RnNetworkEntry,
+  ScreenSimApplyResult,
+  ScreenSimState,
   ScrcpyConfig,
   ScrcpySession,
   ScreenPreview,
@@ -55,6 +57,31 @@ export const api = {
     invoke<CommandResult>("set_resolution", { serial, size }),
   setDensity: (serial: string, density: number | null) =>
     invoke<CommandResult>("set_density", { serial, density }),
+
+  // Screen Simulator
+  getScreenSimState: (serial: string) =>
+    invoke<ScreenSimState>("get_screen_sim_state", { serial }),
+  applyScreenConfig: (params: {
+    serial: string;
+    width?: number | null;
+    height?: number | null;
+    density?: number | null;
+    cutoutOverlay?: string | null;
+  }) =>
+    invoke<ScreenSimApplyResult>("apply_screen_config", {
+      serial: params.serial,
+      width: params.width ?? null,
+      height: params.height ?? null,
+      density: params.density ?? null,
+      cutoutOverlay: params.cutoutOverlay ?? null,
+    }),
+  setCutoutOverlay: (serial: string, overlayPackage: string | null) =>
+    invoke<CommandResult>("set_cutout_overlay", {
+      serial,
+      overlayPackage,
+    }),
+  resetScreenConfig: (serial: string) =>
+    invoke<ScreenSimApplyResult>("reset_screen_config", { serial }),
   sendKeyevent: (serial: string, keycode: number) =>
     invoke<CommandResult>("send_keyevent", { serial, keycode }),
   takeScreenshot: (serial: string, savePath?: string) =>

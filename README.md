@@ -28,6 +28,18 @@ Lightweight, cross-platform Android Debug toolkit built with **Tauri v2**, **Rus
 | --- |
 | ![Logcat & Crash Logs](docs/screenshots/ui_13_logcat_crashes.png) |
 
+### Screen Simulator — Real Device Testing (YouTube)
+
+Applied live to `emulator-5554` using `wm size`, `wm density`, and Android cutout emulation overlays (`cmd overlay`):
+
+| Galaxy S25 Ultra (`1440×3120`, `560 dpi`, Punch-Hole) | Galaxy A05 (`720×1600`, `300 dpi`, Tall Notch) |
+| --- | --- |
+| ![Galaxy S25 Ultra YouTube](docs/screenshots/screen_sim_s25_ultra_youtube.png) | ![Galaxy A05 YouTube](docs/screenshots/screen_sim_a05_youtube.png) |
+
+| OPPO A78 4G (`1080×2400`, `480 dpi`, Corner Hole) | Vivo X200 Pro (`1260×2800`, `480 dpi`, Waterfall Edge) |
+| --- | --- |
+| ![OPPO A78 YouTube](docs/screenshots/screen_sim_oppo_corner_youtube.png) | ![Vivo X200 Pro YouTube](docs/screenshots/screen_sim_vivo_waterfall_youtube.png) |
+
 <details>
 <summary>Environment Setup</summary>
 
@@ -41,6 +53,7 @@ Lightweight, cross-platform Android Debug toolkit built with **Tauri v2**, **Rus
 - **Device Management** — Lists connected devices with details and streams live connection changes via `devices-changed` events.
 - **Wireless ADB & QR Pairing** — Supports manual `connect`/`disconnect`/`pair`, mDNS service discovery, and QR-code pairing with background watcher events.
 - **Display, Keys & Media** — Inspects display info, overrides resolution/density, sends hardware keyevents, captures screenshots, records screen clips, and runs shell commands.
+- **Screen Simulator** — Built-in library of Samsung Galaxy S, Galaxy A, OPPO, Vivo, and foldable/budget screen templates (resolution, DPI, notch/cutout overlay) with proportional live preview, custom template persistence, per-device targeting, and one-click reset.
 - **scrcpy Integration** — Builds configurable `scrcpy` CLI flags, launches/stops mirroring sessions, and tracks active sessions.
 - **AVD Emulator Manager** — Lists Android Virtual Devices and supports one-click Launch, Clone, Wipe Data, and Delete.
 - **APK & App Manager** — Global native Tauri v2 drag-and-drop `.apk`/`.apks` installer, launch, force-stop, clear data, uninstall, and one-click jump to Monitor or Logcat.
@@ -128,6 +141,7 @@ All frontend calls go through typed wrappers in [src/lib/tauri.ts](src/lib/tauri
 | Devices | `list_devices`, `get_device_info`, `start_device_tracker` |
 | Wireless & QR | `wifi_connect`, `wifi_disconnect`, `wifi_pair`, `generate_wifi_qr`, `list_mdns_services`, `start_wifi_qr_watcher`, `stop_wifi_qr_watcher` |
 | Display, Keys & Media | `get_display_info`, `set_resolution`, `set_density`, `send_keyevent`, `take_screenshot`, `record_screen_clip`, `run_shell_command` |
+| Screen Simulator | `get_screen_sim_state`, `apply_screen_config`, `set_cutout_overlay`, `reset_screen_config` |
 | scrcpy | `build_scrcpy_args`, `launch_scrcpy`, `stop_scrcpy`, `list_scrcpy_sessions` |
 | Apps (APK Manager) | `list_apps`, `install_apk`, `uninstall_app`, `clear_app_data`, `force_stop_app`, `launch_app_package` |
 | Monitor & Logcat / Shell | `get_device_metrics`, `get_app_pids`, `start_logcat_stream`, `stop_logcat_stream`, `get_crash_logs`, `open_external_shell` |

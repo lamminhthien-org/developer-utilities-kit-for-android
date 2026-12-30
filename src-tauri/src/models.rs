@@ -68,6 +68,40 @@ pub struct DisplayInfo {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct CutoutOverlay {
+    pub package_name: String,
+    pub enabled: bool,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreenSimState {
+    pub physical_size: Option<String>,
+    pub override_size: Option<String>,
+    pub physical_density: Option<i32>,
+    pub override_density: Option<i32>,
+    pub active_cutout_overlay: Option<String>,
+    pub available_cutouts: Vec<CutoutOverlay>,
+    pub density_bucket: Option<String>,
+    pub viewport_dp: Option<String>,
+    pub smallest_width_dp: Option<i32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreenSimApplyResult {
+    pub success: bool,
+    pub resolution_applied: bool,
+    pub density_applied: bool,
+    pub cutout_applied: bool,
+    pub cutout_warning: Option<String>,
+    pub messages: Vec<String>,
+    pub state: ScreenSimState,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ScreenPreview {
     pub data_url: String,
     pub width: i32,

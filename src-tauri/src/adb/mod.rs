@@ -7,4 +7,5 @@ pub mod monitor;
 pub mod network;
 pub mod props;
 pub mod rn_debug;
+pub mod screen_sim;
 pub mod wifi_qr;
