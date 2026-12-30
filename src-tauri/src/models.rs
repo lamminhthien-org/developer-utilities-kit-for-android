@@ -243,6 +243,58 @@ pub struct TouchAxisBounds {
 }
 
 // ============================================================
+// Emulator / AVD Models
+// ============================================================
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AvdInfo {
+    pub name: String,
+    pub display_name: Option<String>,
+    pub target: Option<String>,
+    pub device_name: Option<String>,
+    pub ram_mb: Option<i32>,
+    pub disk_size_bytes: Option<u64>,
+    pub path: String,
+}
+
+// ============================================================
+// React Native / Metro Debug Models
+// ============================================================
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RnLogEntry {
+    pub id: String,
+    pub timestamp: String,
+    pub level: String, // "V" | "D" | "I" | "W" | "E" | "F"
+    pub tag: String,
+    pub pid: Option<String>,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RnNetworkEntry {
+    pub id: String,
+    pub timestamp: String,
+    pub method: String,
+    pub url: String,
+    pub status: Option<u16>,
+    pub duration_ms: Option<u64>,
+    pub source: String, // "OkHttp" | "ReactNativeJS" | "logcat"
+    pub detail: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MetroStatus {
+    pub port: u16,
+    pub running: bool,
+    pub message: String,
+}
+
+// ============================================================
 // Shared App State
 // ============================================================
 
@@ -261,6 +313,7 @@ pub struct AppState {
     pub macro_recorder: Arc<Mutex<Option<ActiveRecorder>>>,
     pub macro_stop_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
     pub qr_stop_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
+    pub rn_log_stop_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
 }
 
 impl Default for AppState {
@@ -272,6 +325,7 @@ impl Default for AppState {
             macro_recorder: Arc::new(Mutex::new(None)),
             macro_stop_tx: Arc::new(Mutex::new(None)),
             qr_stop_tx: Arc::new(Mutex::new(None)),
+            rn_log_stop_tx: Arc::new(Mutex::new(None)),
         }
     }
 }

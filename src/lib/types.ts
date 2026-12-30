@@ -180,10 +180,55 @@ export interface MacroPlaybackEvent {
   message: string;
 }
 
+// ============================================================
+// Emulator / AVD
+// ============================================================
+
+export interface AvdInfo {
+  name: string;
+  displayName: string | null;
+  target: string | null;
+  deviceName: string | null;
+  ramMb: number | null;
+  diskSizeBytes: number | null;
+  path: string;
+}
+
+// ============================================================
+// React Native / Metro Debug
+// ============================================================
+
+export interface RnLogEntry {
+  id: string;
+  timestamp: string;
+  level: "V" | "D" | "I" | "W" | "E" | "F" | string;
+  tag: string;
+  pid: string | null;
+  message: string;
+}
+
+export interface RnNetworkEntry {
+  id: string;
+  timestamp: string;
+  method: string;
+  url: string;
+  status: number | null;
+  durationMs: number | null;
+  source: string;
+  detail: string | null;
+}
+
+export interface MetroStatus {
+  port: number;
+  running: boolean;
+  message: string;
+}
+
 export type AppPage =
   | "setup"
   | "devices"
   | "control"
   | "apps"
   | "network-gps"
+  | "rn-debug"
   | "macros";

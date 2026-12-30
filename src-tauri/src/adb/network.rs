@@ -138,3 +138,50 @@ pub async fn set_mock_gps(
         Ok(res)
     }
 }
+
+pub async fn get_timezone(adb_bin: &str, serial: &str) -> Result<Option<String>, String> {
+    let res = run_adb_shell(adb_bin, serial, "getprop persist.sys.timezone").await?;
+    if !res.success {
+        return Err(res.message);
+    }
+    let tz = res.stdout.trim();
+    if tz.is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(tz.to_string()))
+    }
+}
+
+pub async fn set_timezone(
+    adb_bin: &str,
+    serial: &str,
+    timezone: &str,
+) -> Result<CommandResult, String> {
+    let tz = timezone.trim();
+    if tz.is_empty() {
+        return Err("Timezone cannot be empty".to_string());
+    }
+
+    let alarm_cmd = format!("cmd alarm set-timezone {tz}");
+    let res = run_adb_shell(adb_bin, serial, &alarm_cmd).await?;
+    if res.success {
+        return Ok(res);
+    }
+
+    // Fallback for older Android versions
+    let service_cmd = format!("service call alarm 3 s16 {tz}");
+    let service_res = run_adb_shell(adb_bin, serial, &service_cmd).await?;
+    let prop_cmd = format!("setprop persist.sys.timezone {tz}");
+    let prop_res = run_adb_shell(adb_bin, serial, &prop_cmd).await?;
+
+    if prop_res.success || service_res.success {
+        Ok(CommandResult {
+            success: true,
+            message: format!("Timezone set to {tz} (fallback applied)"),
+            stdout: prop_res.stdout,
+            stderr: prop_res.stderr,
+        })
+    } else {
+        Ok(prop_res)
+    }
+}

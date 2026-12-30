@@ -95,6 +95,19 @@ pub async fn force_stop_app(
     run_adb_shell(adb_bin, serial, &cmd).await
 }
 
+pub async fn launch_app(
+    adb_bin: &str,
+    serial: &str,
+    package_name: &str,
+) -> Result<CommandResult, String> {
+    let pkg = package_name.trim();
+    if pkg.is_empty() {
+        return Err("Package name cannot be empty".to_string());
+    }
+    let cmd = format!("monkey -p {pkg} -c android.intent.category.LAUNCHER 1");
+    run_adb_shell(adb_bin, serial, &cmd).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

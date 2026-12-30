@@ -388,3 +388,104 @@ pub async fn load_macro_json(path: String) -> Result<MacroScript, String> {
         .map_err(|e| format!("Failed to read macro: {e}"))?;
     serde_json::from_str(&content).map_err(|e| format!("Invalid macro JSON: {e}"))
 }
+
+// ---------------- Timezone ----------------
+
+#[tauri::command]
+pub async fn get_timezone(
+    state: State<'_, AppState>,
+    serial: String,
+) -> Result<Option<String>, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::network::get_timezone(&adb_bin, &serial).await
+}
+
+#[tauri::command]
+pub async fn set_timezone(
+    state: State<'_, AppState>,
+    serial: String,
+    timezone: String,
+) -> Result<CommandResult, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::network::set_timezone(&adb_bin, &serial, &timezone).await
+}
+
+// ---------------- Emulator / AVD Management ----------------
+
+#[tauri::command]
+pub async fn list_avds() -> Result<Vec<AvdInfo>, String> {
+    adb::emulator::list_avds().await
+}
+
+#[tauri::command]
+pub async fn launch_avd(name: String, wipe_data: bool) -> Result<CommandResult, String> {
+    adb::emulator::launch_avd(&name, wipe_data).await
+}
+
+#[tauri::command]
+pub async fn clone_avd(source_name: String, new_name: String) -> Result<AvdInfo, String> {
+    adb::emulator::clone_avd(&source_name, &new_name).await
+}
+
+#[tauri::command]
+pub async fn wipe_avd(name: String) -> Result<CommandResult, String> {
+    adb::emulator::wipe_avd(&name).await
+}
+
+#[tauri::command]
+pub async fn delete_avd(name: String) -> Result<CommandResult, String> {
+    adb::emulator::delete_avd(&name).await
+}
+
+// ---------------- React Native / Metro Debug ----------------
+
+#[tauri::command]
+pub async fn start_rn_log_capture(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    serial: String,
+    filter: Option<String>,
+) -> Result<(), String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::rn_debug::start_log_capture(app, &state, adb_bin, serial, filter).await
+}
+
+#[tauri::command]
+pub async fn stop_rn_log_capture(state: State<'_, AppState>) -> Result<(), String> {
+    adb::rn_debug::stop_log_capture(&state).await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn clear_device_logs(
+    state: State<'_, AppState>,
+    serial: String,
+) -> Result<CommandResult, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::rn_debug::clear_device_logs(&adb_bin, &serial).await
+}
+
+#[tauri::command]
+pub async fn setup_metro_reverse(
+    state: State<'_, AppState>,
+    serial: String,
+    port: u16,
+) -> Result<CommandResult, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::rn_debug::setup_metro_reverse(&adb_bin, &serial, port).await
+}
+
+#[tauri::command]
+pub async fn probe_metro_status(port: u16) -> Result<MetroStatus, String> {
+    adb::rn_debug::probe_metro_status(port).await
+}
+
+#[tauri::command]
+pub async fn launch_app_package(
+    state: State<'_, AppState>,
+    serial: String,
+    package_name: String,
+) -> Result<CommandResult, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::apps::launch_app(&adb_bin, &serial, &package_name).await
+}

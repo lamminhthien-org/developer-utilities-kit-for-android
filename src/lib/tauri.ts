@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   AppPackage,
+  AvdInfo,
   CommandResult,
   DeviceInfo,
   DisplayInfo,
@@ -12,7 +13,10 @@ import type {
   MacroPlaybackEvent,
   MacroScript,
   MdnsService,
+  MetroStatus,
   NetworkState,
+  RnLogEntry,
+  RnNetworkEntry,
   ScrcpyConfig,
   ScrcpySession,
   WifiPairingEvent,
@@ -119,6 +123,33 @@ export const api = {
     invoke<string>("save_macro_json", { path, script }),
   loadMacroJson: (path: string) => invoke<MacroScript>("load_macro_json", { path }),
 
+  // Timezone
+  getTimezone: (serial: string) => invoke<string | null>("get_timezone", { serial }),
+  setTimezone: (serial: string, timezone: string) =>
+    invoke<CommandResult>("set_timezone", { serial, timezone }),
+
+  // Emulator / AVD Management
+  listAvds: () => invoke<AvdInfo[]>("list_avds"),
+  launchAvd: (name: string, wipeData: boolean) =>
+    invoke<CommandResult>("launch_avd", { name, wipeData }),
+  cloneAvd: (sourceName: string, newName: string) =>
+    invoke<AvdInfo>("clone_avd", { sourceName, newName }),
+  wipeAvd: (name: string) => invoke<CommandResult>("wipe_avd", { name }),
+  deleteAvd: (name: string) => invoke<CommandResult>("delete_avd", { name }),
+
+  // React Native / Metro Debug
+  startRnLogCapture: (serial: string, filter?: string) =>
+    invoke<void>("start_rn_log_capture", { serial, filter: filter ?? null }),
+  stopRnLogCapture: () => invoke<void>("stop_rn_log_capture"),
+  clearDeviceLogs: (serial: string) =>
+    invoke<CommandResult>("clear_device_logs", { serial }),
+  setupMetroReverse: (serial: string, port: number) =>
+    invoke<CommandResult>("setup_metro_reverse", { serial, port }),
+  probeMetroStatus: (port: number) =>
+    invoke<MetroStatus>("probe_metro_status", { port }),
+  launchAppPackage: (serial: string, packageName: string) =>
+    invoke<CommandResult>("launch_app_package", { serial, packageName }),
+
   // Events
   onDevicesChanged: (cb: (devices: DeviceInfo[]) => void): Promise<UnlistenFn> =>
     listen<DeviceInfo[]>("devices-changed", (e) => cb(e.payload)),
@@ -128,4 +159,8 @@ export const api = {
     cb: (evt: MacroPlaybackEvent) => void,
   ): Promise<UnlistenFn> =>
     listen<MacroPlaybackEvent>("macro-playback-event", (e) => cb(e.payload)),
+  onRnLogEvent: (cb: (entry: RnLogEntry) => void): Promise<UnlistenFn> =>
+    listen<RnLogEntry>("rn-log-event", (e) => cb(e.payload)),
+  onRnNetworkEvent: (cb: (entry: RnNetworkEntry) => void): Promise<UnlistenFn> =>
+    listen<RnNetworkEntry>("rn-network-event", (e) => cb(e.payload)),
 };

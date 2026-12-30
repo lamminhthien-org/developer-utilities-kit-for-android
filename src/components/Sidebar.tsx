@@ -7,6 +7,7 @@ import {
   Package,
   Smartphone,
   Sun,
+  Terminal,
   Wrench,
   Workflow,
 } from "lucide-react";
@@ -26,6 +27,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: "control", label: "Control", icon: Gamepad2 },
   { id: "apps", label: "Apps", icon: Package },
   { id: "network-gps", label: "Network & GPS", icon: Globe },
+  { id: "rn-debug", label: "RN Debug", icon: Terminal },
   { id: "macros", label: "Macros", icon: Workflow },
 ];
 

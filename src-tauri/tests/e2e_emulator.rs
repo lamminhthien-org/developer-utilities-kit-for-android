@@ -259,5 +259,42 @@ async fn e2e_full_backend_on_live_emulator() {
         script.actions.len()
     );
 
-    println!("[E2E] ALL 12/12 FUNCTION SUITES PASSED!");
+    // 13. AVD List (does not modify existing AVD)
+    let avds = adb::emulator::list_avds().await.expect("list_avds failed");
+    println!("[13/16 AVDS] count={} names={:?}", avds.len(), avds.iter().map(|a| &a.name).collect::<Vec<_>>());
+    assert!(!avds.is_empty(), "expected at least one AVD installed");
+
+    // 14. Timezone get / set / restore
+    let orig_tz = adb::network::get_timezone(&adb_bin, &serial)
+        .await
+        .expect("get_timezone failed");
+    let tz_set = adb::network::set_timezone(&adb_bin, &serial, "Asia/Tokyo")
+        .await
+        .expect("set_timezone failed");
+    assert!(tz_set.success, "set_timezone failed: {}", tz_set.stderr);
+    let updated_tz = adb::network::get_timezone(&adb_bin, &serial).await.unwrap();
+    if let Some(prev) = orig_tz.as_deref() {
+        let _ = adb::network::set_timezone(&adb_bin, &serial, prev).await;
+    }
+    println!("[14/16 TIMEZONE] orig={:?} updated={:?}", orig_tz, updated_tz);
+    assert_eq!(updated_tz.as_deref(), Some("Asia/Tokyo"));
+
+    // 15. React Native / Metro reverse & status probe
+    let rev = adb::rn_debug::setup_metro_reverse(&adb_bin, &serial, 8081)
+        .await
+        .expect("setup_metro_reverse failed");
+    assert!(rev.success, "adb reverse failed: {}", rev.stderr);
+    let metro = adb::rn_debug::probe_metro_status(8081)
+        .await
+        .expect("probe_metro_status failed");
+    println!("[15/16 RN_DEBUG] reverse=OK metro_running={} msg={}", metro.running, metro.message);
+
+    // 16. Launch App (Settings)
+    let launch_res = adb::apps::launch_app(&adb_bin, &serial, "com.android.settings")
+        .await
+        .expect("launch_app failed");
+    assert!(launch_res.success, "launch_app failed: {}", launch_res.stderr);
+    println!("[16/16 LAUNCH_APP] com.android.settings=OK");
+
+    println!("[E2E] ALL 16/16 FUNCTION SUITES PASSED!");
 }

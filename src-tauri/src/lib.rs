@@ -64,6 +64,22 @@ pub fn run() {
             commands::parse_getevent_sample,
             commands::save_macro_json,
             commands::load_macro_json,
+            // Timezone
+            commands::get_timezone,
+            commands::set_timezone,
+            // Emulator / AVD
+            commands::list_avds,
+            commands::launch_avd,
+            commands::clone_avd,
+            commands::wipe_avd,
+            commands::delete_avd,
+            // RN / Metro Debug
+            commands::start_rn_log_capture,
+            commands::stop_rn_log_capture,
+            commands::clear_device_logs,
+            commands::setup_metro_reverse,
+            commands::probe_metro_status,
+            commands::launch_app_package,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -5,6 +5,7 @@ import {
   FolderOpen,
   Loader2,
   Package,
+  Play,
   RefreshCw,
   Search,
   Square,
@@ -27,6 +28,7 @@ export function AppsPage() {
   const [installing, setInstalling] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [busyPkg, setBusyPkg] = useState<string | null>(null);
+  const [lastInstalledPkg, setLastInstalledPkg] = useState<string | null>(null);
 
   const loadApps = useCallback(async () => {
     if (!activeSerial) {
@@ -67,15 +69,28 @@ export function AppsPage() {
       return;
     }
     setInstalling(true);
+    const prevSet = new Set(packages.map((p) => p.packageName));
     try {
       const res = await api.installApk(activeSerial, apkPath);
       if (res.success) {
-        addToast({
-          kind: "success",
-          title: "APK installed",
-          message: res.message || apkPath,
-        });
-        await loadApps();
+        const updatedList = await api.listApps(activeSerial, includeSystem);
+        setPackages(updatedList);
+        const newlyAdded = updatedList.find((p) => !prevSet.has(p.packageName));
+        if (newlyAdded) {
+          setLastInstalledPkg(newlyAdded.packageName);
+          addToast({
+            kind: "success",
+            title: "APK installed — ready to launch",
+            message: `${newlyAdded.packageName} installed. Use Quick Launch below or click Launch in the list.`,
+          });
+        } else {
+          setLastInstalledPkg(null);
+          addToast({
+            kind: "success",
+            title: "APK installed",
+            message: res.message || `${apkPath} — click Launch in the list to open it.`,
+          });
+        }
       } else {
         addToast({
           kind: "error",
@@ -237,6 +252,37 @@ export function AppsPage() {
         </button>
       </div>
 
+      {lastInstalledPkg && activeSerial && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs">
+          <span className="text-emerald-800 dark:text-emerald-300">
+            Newly installed:{" "}
+            <span className="font-mono font-semibold">{lastInstalledPkg}</span>
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={busyPkg === lastInstalledPkg}
+              onClick={() =>
+                void runPkgAction(lastInstalledPkg, "Launch", () =>
+                  api.launchAppPackage(activeSerial, lastInstalledPkg),
+                )
+              }
+              className="inline-flex items-center gap-1 rounded-md bg-emerald-500 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-600 disabled:opacity-50"
+            >
+              <Play className="h-3 w-3" />
+              Launch App
+            </button>
+            <button
+              type="button"
+              onClick={() => setLastInstalledPkg(null)}
+              className="text-[11px] font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Filter Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="relative min-w-[240px] flex-1">
@@ -305,6 +351,21 @@ export function AppsPage() {
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={busy || !activeSerial}
+                      onClick={() =>
+                        void runPkgAction(
+                          pkg.packageName,
+                          "Launch",
+                          () => api.launchAppPackage(activeSerial!, pkg.packageName),
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20 disabled:opacity-40 dark:text-emerald-400"
+                    >
+                      <Play className="h-3 w-3" />
+                      Launch
+                    </button>
                     <button
                       type="button"
                       disabled={busy || !activeSerial}

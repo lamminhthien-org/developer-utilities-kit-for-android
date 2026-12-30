@@ -4,13 +4,17 @@ Lightweight, cross-platform Android Debug toolkit built with **Tauri v2**, **Rus
 
 ## Screenshots
 
-| Devices Hub | Control Center |
+| Devices Hub | AVD Emulators (Clone / Wipe) |
 | --- | --- |
-| ![Devices Hub](docs/screenshots/ui_01_devices.png) | ![Control Center](docs/screenshots/ui_03_control.png) |
+| ![Devices Hub](docs/screenshots/ui_01_devices.png) | ![AVD Emulators](docs/screenshots/ui_08_avd_emulators.png) |
 
-| Apps & APK Installer | Network & Mock GPS |
+| Control Center | Apps & APK Installer |
 | --- | --- |
-| ![Apps & APK Installer](docs/screenshots/ui_04_apps.png) | ![Network & Mock GPS](docs/screenshots/ui_05_network_gps.png) |
+| ![Control Center](docs/screenshots/ui_03_control.png) | ![Apps & APK Installer](docs/screenshots/ui_04_apps.png) |
+
+| Network, GPS Map & Timezone | React Native & Metro Debug |
+| --- | --- |
+| ![Network, GPS Map & Timezone](docs/screenshots/ui_05_network_gps.png) | ![React Native & Metro Debug](docs/screenshots/ui_09_rn_debug.png) |
 
 | Macro Engine | Wireless QR Pairing |
 | --- | --- |
@@ -30,8 +34,10 @@ Lightweight, cross-platform Android Debug toolkit built with **Tauri v2**, **Rus
 - **Wireless ADB & QR Pairing** — Supports manual `connect`/`disconnect`/`pair`, mDNS service discovery, and QR-code pairing with background watcher events.
 - **Display, Keys & Media** — Inspects display info, overrides resolution/density, sends hardware keyevents, captures screenshots, records screen clips, and runs shell commands.
 - **scrcpy Integration** — Builds configurable `scrcpy` CLI flags, launches/stops mirroring sessions, and tracks active sessions.
-- **APK & App Manager** — Lists user/system packages, installs APKs, uninstalls apps, clears app data, and force-stops packages.
-- **Network & Mock GPS** — Reads network state, toggles Wi-Fi/mobile data/airplane mode, configures HTTP proxy, and injects mock GPS locations (see [docs/gps-helper.md](docs/gps-helper.md)).
+- **AVD Emulator Manager** — Lists Android Virtual Devices and supports one-click Launch, Clone, Wipe Data, and Delete.
+- **APK & App Manager** — Global native Tauri v2 drag-and-drop `.apk`/`.apks` installer, launch, force-stop, clear data, and uninstall.
+- **Network, Interactive Map Mock GPS & Timezone** — Toggles Wi-Fi/data/airplane mode, sets HTTP proxy, picks mock GPS coordinates on a Leaflet map with OpenStreetMap search dropdown and custom lat/lng/alt, and changes device timezone.
+- **React Native & Metro Debug** — Probes Metro bundler status, runs `adb reverse`, reloads/opens dev menu, captures live `logcat` console logs, and extracts HTTP/network entries from OkHttp & `ReactNativeJS`.
 - **Macro Engine** — Records `getevent` touch streams, parses raw logs into reusable actions, saves/loads JSON scripts, and plays macros back with progress events.
 
 ## Architecture
