@@ -104,7 +104,16 @@ pub async fn set_http_proxy(
             run_adb_shell(adb_bin, serial, &cmd).await
         }
         None => {
-            let _ = run_adb_shell(adb_bin, serial, "settings delete global http_proxy").await;
+            for key in [
+                "http_proxy",
+                "global_http_proxy_host",
+                "global_http_proxy_port",
+                "global_http_proxy_exclusion_list",
+                "global_proxy_pac_url",
+            ] {
+                let cmd = format!("settings delete global {key}");
+                let _ = run_adb_shell(adb_bin, serial, &cmd).await;
+            }
             run_adb_shell(adb_bin, serial, "settings put global http_proxy :0").await
         }
     }

@@ -9,6 +9,7 @@ import {
   Play,
   QrCode,
   RefreshCw,
+  RotateCcw,
   Smartphone,
   Trash2,
   Wifi,
@@ -148,14 +149,14 @@ export function DevicesPage() {
     }
   };
 
-  const handleLaunchAvd = async (name: string) => {
+  const handleLaunchAvd = async (name: string, coldBoot = false) => {
     setBusyAvd(name);
     try {
-      const res = await api.launchAvd(name, false);
+      const res = await api.launchAvd(name, false, coldBoot);
       if (res.success) {
         addToast({
           kind: "success",
-          title: `Launching ${name}`,
+          title: coldBoot ? `Cold booting ${name}` : `Launching ${name}`,
           message: res.message || "Emulator started in background.",
         });
       } else {
@@ -490,53 +491,72 @@ export function DevicesPage() {
                       </div>
                     </div>
 
-                    <div className="mt-4 flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void handleLaunchAvd(avd.name)}
-                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-medium text-white transition-colors hover:bg-emerald-600 disabled:opacity-50"
-                      >
-                        {busy ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <Play className="h-3 w-3" />
-                        )}
-                        Launch
-                      </button>
+                    <div className="mt-4 space-y-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleLaunchAvd(avd.name, false)}
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-medium text-white transition-colors hover:bg-emerald-600 disabled:opacity-50"
+                        >
+                          {busy ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Play className="h-3 w-3" />
+                          )}
+                          Launch
+                        </button>
 
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
-                          setCloneSource(avd);
-                          setCloneName(`${avd.name}_copy`);
-                        }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                      >
-                        <Copy className="h-3 w-3" />
-                        Clone
-                      </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleLaunchAvd(avd.name, true)}
+                          title="Fresh boot without loading snapshot (-no-snapshot-load)"
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-medium text-emerald-700 transition-colors hover:bg-emerald-500/20 disabled:opacity-50 dark:text-emerald-400"
+                        >
+                          {busy ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <RotateCcw className="h-3 w-3" />
+                          )}
+                          Fresh Boot
+                        </button>
+                      </div>
 
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setConfirmAction({ kind: "wipe", avd })}
-                        className="inline-flex items-center gap-1 rounded-lg border border-amber-200 px-2.5 py-1.5 text-[11px] font-medium text-amber-700 transition-colors hover:bg-amber-50 disabled:opacity-50 dark:border-amber-900/50 dark:text-amber-400 dark:hover:bg-amber-950/40"
-                      >
-                        <Eraser className="h-3 w-3" />
-                        Wipe
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setCloneSource(avd);
+                            setCloneName(`${avd.name}_copy`);
+                          }}
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                        >
+                          <Copy className="h-3 w-3" />
+                          Clone
+                        </button>
 
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setConfirmAction({ kind: "delete", avd })}
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-[11px] font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-950/40"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                        Delete
-                      </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setConfirmAction({ kind: "wipe", avd })}
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-200 px-2.5 py-1.5 text-[11px] font-medium text-amber-700 transition-colors hover:bg-amber-50 disabled:opacity-50 dark:border-amber-900/50 dark:text-amber-400 dark:hover:bg-amber-950/40"
+                        >
+                          <Eraser className="h-3 w-3" />
+                          Wipe
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setConfirmAction({ kind: "delete", avd })}
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-[11px] font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-950/40"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          Delete
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );

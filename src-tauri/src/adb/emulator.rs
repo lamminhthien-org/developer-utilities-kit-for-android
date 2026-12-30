@@ -262,18 +262,31 @@ pub async fn list_avds() -> Result<Vec<AvdInfo>, String> {
         .map_err(|e| format!("Failed to scan AVDs: {e}"))?
 }
 
-/// Launches an AVD detached via `emulator -avd <name> [-wipe-data]`.
-pub async fn launch_avd(name: &str, wipe_data: bool) -> Result<CommandResult, String> {
+fn build_launch_args(name: &str, wipe_data: bool, cold_boot: bool) -> Vec<String> {
+    let mut args = vec!["-avd".to_string(), name.to_string()];
+    if cold_boot {
+        args.push("-no-snapshot-load".to_string());
+    }
+    if wipe_data {
+        args.push("-wipe-data".to_string());
+    }
+    args
+}
+
+/// Launches an AVD detached via `emulator -avd <name> [-no-snapshot-load] [-wipe-data]`.
+pub async fn launch_avd(
+    name: &str,
+    wipe_data: bool,
+    cold_boot: bool,
+) -> Result<CommandResult, String> {
     validate_avd_name(name)?;
     let bin = find_emulator_binary().ok_or_else(|| {
         "Android emulator binary not found. Set ANDROID_HOME or add emulator to PATH.".to_string()
     })?;
 
+    let args = build_launch_args(name, wipe_data, cold_boot);
     let mut cmd = Command::new(&bin);
-    cmd.args(["-avd", name]);
-    if wipe_data {
-        cmd.arg("-wipe-data");
-    }
+    cmd.args(&args);
     cmd.stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -285,10 +298,17 @@ pub async fn launch_avd(name: &str, wipe_data: bool) -> Result<CommandResult, St
         .map_err(|e| format!("Failed to launch emulator ({bin}): {e}"))?;
     let pid = child.id();
 
-    let message = if wipe_data {
-        format!("Launched AVD '{name}' with -wipe-data (PID {pid})")
-    } else {
+    let mut flags = Vec::new();
+    if cold_boot {
+        flags.push("-no-snapshot-load");
+    }
+    if wipe_data {
+        flags.push("-wipe-data");
+    }
+    let message = if flags.is_empty() {
         format!("Launched AVD '{name}' (PID {pid})")
+    } else {
+        format!("Launched AVD '{name}' with {} (PID {pid})", flags.join(" "))
     };
 
     Ok(CommandResult {
@@ -599,5 +619,25 @@ hw.ramSize=4096
         let info = parse_avd_config("Small", PathBuf::from("/tmp/Small.avd"), content);
         assert_eq!(info.ram_mb, Some(2048));
         assert_eq!(info.display_name, None);
+    }
+
+    #[test]
+    fn test_build_launch_args() {
+        assert_eq!(
+            build_launch_args("Medium_Phone", false, false),
+            vec!["-avd", "Medium_Phone"]
+        );
+        assert_eq!(
+            build_launch_args("Medium_Phone", false, true),
+            vec!["-avd", "Medium_Phone", "-no-snapshot-load"]
+        );
+        assert_eq!(
+            build_launch_args("Medium_Phone", true, false),
+            vec!["-avd", "Medium_Phone", "-wipe-data"]
+        );
+        assert_eq!(
+            build_launch_args("Medium_Phone", true, true),
+            vec!["-avd", "Medium_Phone", "-no-snapshot-load", "-wipe-data"]
+        );
     }
 }

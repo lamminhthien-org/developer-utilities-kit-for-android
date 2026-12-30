@@ -181,8 +181,8 @@ export const api = {
 
   // Emulator / AVD Management
   listAvds: () => invoke<AvdInfo[]>("list_avds"),
-  launchAvd: (name: string, wipeData: boolean) =>
-    invoke<CommandResult>("launch_avd", { name, wipeData }),
+  launchAvd: (name: string, wipeData: boolean, coldBoot = false) =>
+    invoke<CommandResult>("launch_avd", { name, wipeData, coldBoot }),
   cloneAvd: (sourceName: string, newName: string) =>
     invoke<AvdInfo>("clone_avd", { sourceName, newName }),
   wipeAvd: (name: string) => invoke<CommandResult>("wipe_avd", { name }),
