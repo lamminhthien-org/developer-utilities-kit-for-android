@@ -41,6 +41,21 @@ export function App() {
   const [globalInstalling, setGlobalInstalling] = useState(false);
 
   useEffect(() => {
+    const handleContextMenu = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, [contenteditable='true']")) {
+        return;
+      }
+      event.preventDefault();
+    };
+
+    document.addEventListener("contextmenu", handleContextMenu);
+    return () => {
+      document.removeEventListener("contextmenu", handleContextMenu);
+    };
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     let unlistenDevices: (() => void) | undefined;
 
