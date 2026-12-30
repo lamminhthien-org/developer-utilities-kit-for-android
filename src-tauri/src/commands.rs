@@ -379,6 +379,57 @@ pub async fn set_mock_gps(
     adb::network::set_mock_gps(&adb_bin, &serial, &location).await
 }
 
+#[tauri::command]
+pub async fn get_network_throttle(
+    state: State<'_, AppState>,
+    serial: String,
+) -> Result<crate::models::NetworkThrottleStatus, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::network::get_network_throttle(&adb_bin, &serial).await
+}
+
+#[tauri::command]
+pub async fn set_network_throttle(
+    state: State<'_, AppState>,
+    serial: String,
+    speed: Option<String>,
+    delay: Option<String>,
+) -> Result<crate::models::NetworkThrottleStatus, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::network::set_network_throttle(
+        &adb_bin,
+        &serial,
+        speed.as_deref(),
+        delay.as_deref(),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn reset_network_throttle(
+    state: State<'_, AppState>,
+    serial: String,
+) -> Result<crate::models::NetworkThrottleStatus, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::network::reset_network_throttle(&adb_bin, &serial).await
+}
+
+#[tauri::command]
+pub async fn start_network_drop_sim(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    config: crate::models::NetworkDropConfig,
+) -> Result<(), String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::network::start_network_drop_sim(app, &state, adb_bin, config).await
+}
+
+#[tauri::command]
+pub async fn stop_network_drop_sim(state: State<'_, AppState>) -> Result<(), String> {
+    adb::network::stop_network_drop_sim(&state).await;
+    Ok(())
+}
+
 // ---------------- Macro Engine ----------------
 
 #[tauri::command]

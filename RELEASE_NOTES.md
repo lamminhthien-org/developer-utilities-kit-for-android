@@ -1,5 +1,40 @@
 # Release Notes — Developer Utilities Kit for Android
 
+## Network Throttle & Sudden Disconnect / Reconnect Simulator
+
+**Date:** 2026-12-30
+
+### Highlights
+
+- **Network Throttle & Disconnect Simulator (`src/components/NetworkThrottleCard.tsx`, `src/pages/NetworkGps.tsx`)**:
+  - Placed prominently at the top of **Network, Throttle, GPS & Timezone** so slow-network and drop/reconnect testing is immediately accessible.
+- **Slow Network Throttle (Android Emulator — `adb emu network`)**:
+  - Live readout of emulator download speed, upload speed, and min/max latency (`get_network_throttle`).
+  - One-click **Speed presets** (`Full`, `LTE`, `HSDPA`, `3G UMTS`, `2G EDGE`, `2G GPRS`, `GSM`) and **Latency presets** (`0 ms`, `LTE`, `HSDPA`, `3G UMTS`, `2G EDGE`, `2G GPRS`).
+  - Custom speed (`<up>:<down>`) and latency (`<min>:<max>`) overrides, **Quick: Slow 2G** button, and **Reset Full Speed** action.
+  - On physical devices, displays a clear notice explaining that bandwidth/latency throttling via `adb emu network` is emulator-only while Sudden Disconnect & Reconnect works on all devices.
+- **Sudden Disconnect & Reconnect Simulator (Emulator + Real Devices)**:
+  - Supports **Airplane Mode** (drops Wi-Fi & mobile data), **Wi-Fi Only** (`svc wifi off/on`), and **Mobile Data** (`svc data off/on`).
+  - One-click **Drop 1s / 2s / 3s / 5s / 10s** buttons for instant auto-reconnect testing.
+  - Configurable custom drop duration (`0.2–120s`), repeat cycles (`1–20`), and reconnect gap (`0.5–60s`).
+  - Live countdown & status updates streamed via `network-drop-event`, with **Stop & Restore** that always restores connectivity if cancelled mid-drop.
+- **Backend & IPC**:
+  - Added `NetworkThrottleStatus`, `NetworkDropConfig`, `NetworkDropEvent`, and `net_drop_stop_tx` in `src-tauri/src/models.rs`.
+  - Registered `get_network_throttle`, `set_network_throttle`, `reset_network_throttle`, `start_network_drop_sim`, and `stop_network_drop_sim` in `src-tauri/src/commands.rs`, `src-tauri/src/lib.rs`, and `src/lib/tauri.ts`.
+
+### Verification
+
+- **Frontend build**: `npm run build` (`tsc && vite build`) passed.
+- **Rust unit tests**: `cargo test --manifest-path src-tauri/Cargo.toml` — **47 passed, 0 failed** (including 2 new `adb::network::tests::*` tests).
+- **Live E2E test (`src-tauri/tests/e2e_network_throttle.rs`)**: Passed on `emulator-5554`:
+  - Baseline: `dl=0 bps, ul=0 bps, lat=0-0 ms`
+  - Throttled (`edge`/`edge`): `dl=473600 bps, ul=473600 bps, lat=80-400 ms`
+  - Reset (`full`/`none`): `dl=0 bps, ul=0 bps, lat=0-0 ms`
+  - Sudden disconnect (2.5s Airplane Mode) & auto-reconnect: `airplane_mode=true` during drop, `airplane_mode=false` after `2954 ms`
+- **Screenshot**: Added [docs/screenshots/ui_16_network_throttle.png](docs/screenshots/ui_16_network_throttle.png).
+
+---
+
 ## v0.1.0 — Rebrand to Developer Utilities Kit for Android
 
 **Date:** 2026-12-30

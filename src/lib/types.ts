@@ -169,6 +169,42 @@ export interface GpsLocation {
   method: "auto" | "emu" | "broadcast";
 }
 
+export interface NetworkThrottleStatus {
+  isEmulator: boolean;
+  supported: boolean;
+  downloadBps: number | null;
+  uploadBps: number | null;
+  minLatencyMs: number | null;
+  maxLatencyMs: number | null;
+  speedPreset: string | null;
+  delayPreset: string | null;
+  rawOutput: string;
+}
+
+export interface NetworkDropConfig {
+  serial: string;
+  mode: "airplane" | "wifi" | "data";
+  dropDurationMs: number;
+  cycles: number;
+  reconnectGapMs: number;
+}
+
+export interface NetworkDropEvent {
+  stage:
+    | "dropping"
+    | "reconnecting"
+    | "waiting"
+    | "completed"
+    | "cancelled"
+    | "error"
+    | string;
+  mode: string;
+  currentCycle: number;
+  totalCycles: number;
+  remainingMs: number;
+  message: string;
+}
+
 // ============================================================
 // Macro Engine
 // ============================================================

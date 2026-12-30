@@ -18,6 +18,7 @@ import {
   Wifi,
   X,
 } from "lucide-react";
+import { NetworkThrottleCard } from "../components/NetworkThrottleCard";
 import { api } from "../lib/tauri";
 import type { GpsLocation, NetworkState } from "../lib/types";
 import { useDevicesStore } from "../store/devices";
@@ -588,14 +589,16 @@ export function NetworkGpsPage() {
     <div className="mx-auto max-w-6xl space-y-6 p-6">
       <div>
         <h2 className="text-lg font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-          Network, GPS &amp; Timezone
+          Network, Throttle, GPS &amp; Timezone
         </h2>
         <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
           {activeSerial
-            ? `Configure connectivity, proxy, timezone, and mock location on ${activeSerial}`
-            : "Select an active device to manage network, GPS & timezone."}
+            ? `Throttle bandwidth/latency, simulate disconnect & reconnect, manage proxy, timezone, and mock location on ${activeSerial}`
+            : "Select an active device to manage network throttle, GPS & timezone."}
         </p>
       </div>
+
+      <NetworkThrottleCard onNetworkChanged={() => void loadNetwork()} />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left column: Network Toggles, HTTP Proxy, Timezone */}

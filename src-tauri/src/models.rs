@@ -210,6 +210,41 @@ pub struct GpsLocation {
     pub method: String, // "auto" | "emu" | "broadcast"
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NetworkThrottleStatus {
+    pub is_emulator: bool,
+    pub supported: bool,
+    pub download_bps: Option<u64>,
+    pub upload_bps: Option<u64>,
+    pub min_latency_ms: Option<u64>,
+    pub max_latency_ms: Option<u64>,
+    pub speed_preset: Option<String>,
+    pub delay_preset: Option<String>,
+    pub raw_output: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NetworkDropConfig {
+    pub serial: String,
+    pub mode: String, // "airplane" | "wifi" | "data"
+    pub drop_duration_ms: u64,
+    pub cycles: u32,
+    pub reconnect_gap_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NetworkDropEvent {
+    pub stage: String, // "dropping" | "reconnecting" | "waiting" | "completed" | "cancelled" | "error"
+    pub mode: String,
+    pub current_cycle: u32,
+    pub total_cycles: u32,
+    pub remaining_ms: u64,
+    pub message: String,
+}
+
 // ============================================================
 // Macro Engine Models
 // ============================================================
@@ -488,6 +523,7 @@ pub struct AppState {
     pub proxy_entries: Arc<Mutex<std::collections::VecDeque<ProxyCaptureEntry>>>,
     pub mitm_stop_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
     pub mitm_port: Arc<Mutex<Option<u16>>>,
+    pub net_drop_stop_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
 }
 
 impl Default for AppState {
@@ -506,6 +542,7 @@ impl Default for AppState {
             proxy_entries: Arc::new(Mutex::new(std::collections::VecDeque::new())),
             mitm_stop_tx: Arc::new(Mutex::new(None)),
             mitm_port: Arc::new(Mutex::new(None)),
+            net_drop_stop_tx: Arc::new(Mutex::new(None)),
         }
     }
 }
