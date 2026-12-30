@@ -24,6 +24,7 @@ interface NavItem {
   id: AppPage;
   label: string;
   icon: typeof Smartphone;
+  hidden?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -36,7 +37,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: "shell-logs", label: "Shell & Logs", icon: ScrollText },
   { id: "event-log", label: "Event Log", icon: History },
   { id: "network-gps", label: "Network & GPS", icon: Globe },
-  { id: "network-capture", label: "Net Capture", icon: Radio },
+  { id: "network-capture", label: "Net Capture", icon: Radio, hidden: true },
   { id: "rn-debug", label: "RN Debug", icon: Terminal },
   { id: "macros", label: "Macros", icon: Workflow },
 ];
@@ -126,7 +127,7 @@ export function Sidebar() {
 
       {/* Navigation */}
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-1">
-        {NAV_ITEMS.map((item) => {
+        {NAV_ITEMS.filter((item) => !item.hidden).map((item) => {
           const Icon = item.icon;
           const active = page === item.id;
           const showSetupWarn =
