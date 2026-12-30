@@ -466,8 +466,11 @@ export const api = {
 
   // Bundled PaddleOCR / RapidOCR (ONNX)
   getOcrStatus: () => invoke<OcrStatus>("get_ocr_status"),
-  runOcrOnSnapshot: (imageDataUrl: string) =>
-    invoke<OcrDetectionResult>("run_ocr_on_snapshot", { imageDataUrl }),
+  runOcrOnSnapshot: (imageDataUrl: string, model?: "latin" | "vietnamese") =>
+    invoke<OcrDetectionResult>("run_ocr_on_snapshot", {
+      imageDataUrl,
+      model: model ?? "latin",
+    }),
 
   // Events
   onDevicesChanged: (cb: (devices: DeviceInfo[]) => void): Promise<UnlistenFn> =>

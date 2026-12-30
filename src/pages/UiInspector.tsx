@@ -35,7 +35,10 @@ import { api } from "../lib/tauri";
 import type { InputMappingEntry, OcrTextBox, UiNode } from "../lib/types";
 import { useDevicesStore } from "../store/devices";
 import { formatError, useUiStore } from "../store/ui";
-import { useUiInspectorStore } from "../store/uiInspector";
+import {
+  useUiInspectorStore,
+  type OcrModelChoice,
+} from "../store/uiInspector";
 
 interface FlatNode {
   node: UiNode;
@@ -192,6 +195,8 @@ export function UiInspectorPage() {
   const setClickableOnly = useUiInspectorStore((s) => s.setClickableOnly);
   const inspectorMode = useUiInspectorStore((s) => s.inspectorMode);
   const setInspectorMode = useUiInspectorStore((s) => s.setInspectorMode);
+  const ocrModel = useUiInspectorStore((s) => s.ocrModel);
+  const setOcrModel = useUiInspectorStore((s) => s.setOcrModel);
   const ocrResult = useUiInspectorStore((s) => s.ocrResult);
   const setOcrResult = useUiInspectorStore((s) => s.setOcrResult);
   const selectedOcrId = useUiInspectorStore((s) => s.selectedOcrId);
@@ -536,7 +541,7 @@ export function UiInspectorPage() {
     setScanningOcr(true);
     setInspectorMode("ocr");
     try {
-      const result = await api.runOcrOnSnapshot(snapshot.screenDataUrl);
+      const result = await api.runOcrOnSnapshot(snapshot.screenDataUrl, ocrModel);
       setOcrResult(result);
       setHoveredOcrId(null);
       addToast({
@@ -553,7 +558,7 @@ export function UiInspectorPage() {
     } finally {
       setScanningOcr(false);
     }
-  }, [snapshot?.screenDataUrl, addToast, setInspectorMode, setOcrResult]);
+  }, [snapshot?.screenDataUrl, ocrModel, addToast, setInspectorMode, setOcrResult]);
 
   const handleAddOcrMapping = (box: OcrTextBox) => {
     if (!snapshot) return;
@@ -1313,15 +1318,22 @@ export function UiInspectorPage() {
               <>
                 <div className="space-y-2 border-b border-zinc-200 p-2.5 dark:border-zinc-800">
                   <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-medium text-zinc-500 dark:text-zinc-400">
-                      {ocrResult
-                        ? `${ocrResult.boxes.length} texts · ${ocrResult.elapsedMs} ms`
-                        : "PaddleOCR / RapidOCR (ONNX)"}
-                    </span>
+                    <select
+                      value={ocrModel}
+                      onChange={(e) =>
+                        setOcrModel(e.target.value as OcrModelChoice)
+                      }
+                      disabled={scanningOcr}
+                      title="Choose bundled PaddleOCR recognition model"
+                      className="min-w-0 flex-1 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-medium text-zinc-800 outline-none focus:border-amber-500 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                    >
+                      <option value="latin">Latin Fast · 7.5 MB</option>
+                      <option value="vietnamese">Vietnamese · 59 MB</option>
+                    </select>
                     <button
                       type="button"
                       onClick={() => setPickPointMode((v) => !v)}
-                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-medium transition-colors ${
                         pickPointMode
                           ? "border-purple-500 bg-purple-600 text-white"
                           : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
@@ -1331,6 +1343,14 @@ export function UiInspectorPage() {
                       {pickPointMode ? "Picking…" : "Pick Point"}
                     </button>
                   </div>
+                  {ocrResult && (
+                    <div className="flex items-center justify-between text-[10px] text-zinc-500 dark:text-zinc-400">
+                      <span className="truncate">{ocrResult.modelName}</span>
+                      <span className="shrink-0 font-mono">
+                        {ocrResult.boxes.length} texts · {ocrResult.elapsedMs} ms
+                      </span>
+                    </div>
+                  )}
                   <div className="relative">
                     <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
                     <input

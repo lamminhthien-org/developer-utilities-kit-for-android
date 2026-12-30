@@ -566,7 +566,16 @@ export interface OcrDetectionResult {
   width: number;
   height: number;
   elapsedMs: number;
+  modelId: "latin" | "vietnamese" | string;
   modelName: string;
+}
+
+export interface OcrModelInfo {
+  id: "latin" | "vietnamese" | string;
+  label: string;
+  ready: boolean;
+  loaded: boolean;
+  recSizeBytes: number;
 }
 
 export interface OcrStatus {
@@ -576,6 +585,7 @@ export interface OcrStatus {
   modelDir: string | null;
   detSizeBytes: number;
   recSizeBytes: number;
+  models: OcrModelInfo[];
   message: string;
 }
 

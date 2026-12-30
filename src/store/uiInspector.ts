@@ -8,6 +8,7 @@ import type {
 
 type Updater<T> = T | ((prev: T) => T);
 export type InspectorMode = "hierarchy" | "ocr";
+export type OcrModelChoice = "latin" | "vietnamese";
 
 function resolveUpdater<T>(updater: Updater<T>, prev: T): T {
   return typeof updater === "function"
@@ -25,6 +26,7 @@ interface UiInspectorState {
   search: string;
   clickableOnly: boolean;
   inspectorMode: InspectorMode;
+  ocrModel: OcrModelChoice;
   ocrResult: OcrDetectionResult | null;
   selectedOcrId: string | null;
   ocrSearch: string;
@@ -38,6 +40,7 @@ interface UiInspectorState {
   setSearch: (updater: Updater<string>) => void;
   setClickableOnly: (updater: Updater<boolean>) => void;
   setInspectorMode: (mode: InspectorMode) => void;
+  setOcrModel: (model: OcrModelChoice) => void;
   setOcrResult: (result: OcrDetectionResult | null) => void;
   setSelectedOcrId: (updater: Updater<string | null>) => void;
   setOcrSearch: (updater: Updater<string>) => void;
@@ -62,6 +65,7 @@ export const useUiInspectorStore = create<UiInspectorState>((set) => ({
   search: "",
   clickableOnly: false,
   inspectorMode: "hierarchy",
+  ocrModel: "latin",
   ocrResult: null,
   selectedOcrId: null,
   ocrSearch: "",
@@ -92,6 +96,7 @@ export const useUiInspectorStore = create<UiInspectorState>((set) => ({
       clickableOnly: resolveUpdater(updater, state.clickableOnly),
     })),
   setInspectorMode: (inspectorMode) => set({ inspectorMode }),
+  setOcrModel: (ocrModel) => set({ ocrModel }),
   setOcrResult: (ocrResult) => set({ ocrResult, selectedOcrId: null }),
   setSelectedOcrId: (updater) =>
     set((state) => ({

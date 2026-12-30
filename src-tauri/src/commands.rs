@@ -1297,8 +1297,11 @@ pub async fn get_ocr_status(app: tauri::AppHandle) -> Result<crate::ocr::OcrStat
 pub async fn run_ocr_on_snapshot(
     app: tauri::AppHandle,
     image_data_url: String,
+    model: Option<String>,
 ) -> Result<crate::ocr::OcrDetectionResult, String> {
-    tokio::task::spawn_blocking(move || crate::ocr::run_ocr_on_data_url(Some(&app), &image_data_url))
-        .await
-        .map_err(|e| format!("OCR task failed: {e}"))?
+    tokio::task::spawn_blocking(move || {
+        crate::ocr::run_ocr_on_data_url(Some(&app), &image_data_url, model.as_deref())
+    })
+    .await
+    .map_err(|e| format!("OCR task failed: {e}"))?
 }
