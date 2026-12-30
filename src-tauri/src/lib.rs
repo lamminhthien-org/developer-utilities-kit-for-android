@@ -1,6 +1,7 @@
 pub mod adb;
 pub mod commands;
 pub mod env_check;
+pub mod event_log;
 pub mod macro_engine;
 pub mod models;
 pub mod proxy;
@@ -15,6 +16,10 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .manage(AppState::default())
+        .setup(|app| {
+            event_log::set_app_handle(app.handle().clone());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             // Env
             commands::check_environment,
@@ -108,6 +113,12 @@ pub fn run() {
             commands::push_ca_cert_to_device,
             commands::start_mitmproxy_capture,
             commands::stop_mitmproxy_capture,
+            // Event Log & ADB Command Log
+            commands::get_event_logs,
+            commands::get_event_log_stats,
+            commands::export_event_logs_gzip,
+            commands::clear_event_logs,
+            commands::record_app_event,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

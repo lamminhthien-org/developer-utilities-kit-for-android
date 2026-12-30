@@ -120,14 +120,48 @@ fn extract_host(address: &str) -> Option<&str> {
 }
 
 async fn run_adb_cmd(adb_bin: &str, args: &[&str]) -> Result<(bool, String), String> {
-    let output = Command::new(adb_bin)
-        .args(args)
-        .output()
-        .await
-        .map_err(|e| format!("Failed to run adb {}: {e}", args.join(" ")))?;
+    let started = std::time::Instant::now();
+    let command_str = crate::event_log::format_command(adb_bin, args);
+    let serial = crate::event_log::extract_serial(args);
+    let owned_args: Vec<String> = args.iter().map(|s| (*s).to_string()).collect();
+
+    let output = match Command::new(adb_bin).args(args).output().await {
+        Ok(o) => o,
+        Err(e) => {
+            let err_msg = format!("Failed to run adb {}: {e}", args.join(" "));
+            crate::event_log::record(
+                "adb",
+                "wifi_qr_adb",
+                serial,
+                command_str,
+                owned_args,
+                "",
+                &err_msg,
+                None,
+                false,
+                started.elapsed().as_millis() as u64,
+                None,
+            );
+            return Err(err_msg);
+        }
+    };
 
     let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    crate::event_log::record(
+        "adb",
+        "wifi_qr_adb",
+        serial,
+        command_str,
+        owned_args,
+        &stdout,
+        &stderr,
+        output.status.code(),
+        output.status.success(),
+        started.elapsed().as_millis() as u64,
+        None,
+    );
+
     let combined = match (stdout.is_empty(), stderr.is_empty()) {
         (false, true) => stdout,
         (true, false) => stderr,

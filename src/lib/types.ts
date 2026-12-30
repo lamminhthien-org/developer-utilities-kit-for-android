@@ -394,6 +394,53 @@ export interface ProxyCaptureEntry {
   bodyTruncated: boolean;
 }
 
+// ============================================================
+// Event Log & ADB Command Log
+// ============================================================
+
+export interface EventLogEntry {
+  id: string;
+  timestamp: string;
+  category: "adb" | "emulator" | "scrcpy" | "app" | "system" | string;
+  action: string;
+  serial: string | null;
+  command: string;
+  args: string[];
+  stdout: string;
+  stderr: string;
+  stdoutTruncated: boolean;
+  stderrTruncated: boolean;
+  exitCode: number | null;
+  success: boolean;
+  durationMs: number;
+  meta: string | null;
+}
+
+export interface EventLogFileInfo {
+  filename: string;
+  date: string;
+  sizeBytes: number;
+}
+
+export interface EventLogStats {
+  logDir: string;
+  totalBytes: number;
+  maxBytes: number;
+  retentionDays: number;
+  fileCount: number;
+  memoryEntryCount: number;
+  oldestDate: string | null;
+  newestDate: string | null;
+  files: EventLogFileInfo[];
+}
+
+export interface EventLogExportResult {
+  path: string;
+  entryCount: number;
+  rawBytes: number;
+  compressedBytes: number;
+}
+
 export type AppPage =
   | "setup"
   | "devices"
@@ -402,6 +449,7 @@ export type AppPage =
   | "apps"
   | "monitor"
   | "shell-logs"
+  | "event-log"
   | "network-gps"
   | "network-capture"
   | "rn-debug"
