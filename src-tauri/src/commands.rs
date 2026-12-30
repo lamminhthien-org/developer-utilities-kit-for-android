@@ -158,6 +158,15 @@ pub async fn take_screenshot(
 }
 
 #[tauri::command]
+pub async fn capture_screen_preview(
+    state: State<'_, AppState>,
+    serial: String,
+) -> Result<ScreenPreview, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::props::capture_screen_preview(&adb_bin, &serial).await
+}
+
+#[tauri::command]
 pub async fn record_screen_clip(
     state: State<'_, AppState>,
     serial: String,

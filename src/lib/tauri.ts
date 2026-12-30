@@ -19,6 +19,7 @@ import type {
   RnNetworkEntry,
   ScrcpyConfig,
   ScrcpySession,
+  ScreenPreview,
   WifiPairingEvent,
   WifiQrPayload,
 } from "./types";
@@ -55,6 +56,8 @@ export const api = {
     invoke<CommandResult>("send_keyevent", { serial, keycode }),
   takeScreenshot: (serial: string, savePath?: string) =>
     invoke<string>("take_screenshot", { serial, savePath: savePath ?? null }),
+  captureScreenPreview: (serial: string) =>
+    invoke<ScreenPreview>("capture_screen_preview", { serial }),
   recordScreenClip: (serial: string, durationSecs: number, savePath?: string) =>
     invoke<string>("record_screen_clip", {
       serial,

@@ -36,6 +36,7 @@ pub fn run() {
             commands::set_density,
             commands::send_keyevent,
             commands::take_screenshot,
+            commands::capture_screen_preview,
             commands::record_screen_clip,
             commands::run_shell_command,
             // Scrcpy

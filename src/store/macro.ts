@@ -36,9 +36,13 @@ interface MacroState {
   setPlaybackEvent: (event: MacroPlaybackEvent | null) => void;
 
   addAction: (action: MacroAction) => void;
+  addActions: (actions: MacroAction[]) => void;
   updateAction: (index: number, action: MacroAction) => void;
+  duplicateAction: (index: number) => void;
   removeAction: (index: number) => void;
+  clearActions: () => void;
   moveAction: (index: number, direction: -1 | 1) => void;
+  setScreenSize: (width: number, height: number) => void;
 }
 
 export const useMacroStore = create<MacroState>((set) => ({
@@ -71,11 +75,27 @@ export const useMacroStore = create<MacroState>((set) => ({
       },
     })),
 
+  addActions: (actions) =>
+    set((state) => ({
+      script: {
+        ...state.script,
+        actions: [...state.script.actions, ...actions],
+      },
+    })),
+
   updateAction: (index, action) =>
     set((state) => {
       const next = [...state.script.actions];
       if (index < 0 || index >= next.length) return state;
       next[index] = action;
+      return { script: { ...state.script, actions: next } };
+    }),
+
+  duplicateAction: (index) =>
+    set((state) => {
+      const next = [...state.script.actions];
+      if (index < 0 || index >= next.length) return state;
+      next.splice(index + 1, 0, { ...next[index] });
       return { script: { ...state.script, actions: next } };
     }),
 
@@ -85,6 +105,17 @@ export const useMacroStore = create<MacroState>((set) => ({
         ...state.script,
         actions: state.script.actions.filter((_, i) => i !== index),
       },
+    })),
+
+  clearActions: () =>
+    set((state) => ({
+      script: { ...state.script, actions: [] },
+      playbackEvent: null,
+    })),
+
+  setScreenSize: (width, height) =>
+    set((state) => ({
+      script: { ...state.script, screenWidth: width, screenHeight: height },
     })),
 
   moveAction: (index, direction) =>

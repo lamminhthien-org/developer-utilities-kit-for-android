@@ -51,6 +51,12 @@ export interface DisplayInfo {
   overrideDensity: number | null;
 }
 
+export interface ScreenPreview {
+  dataUrl: string;
+  width: number;
+  height: number;
+}
+
 export interface CommandResult {
   success: boolean;
   message: string;

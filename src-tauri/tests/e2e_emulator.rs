@@ -298,3 +298,33 @@ async fn e2e_full_backend_on_live_emulator() {
 
     println!("[E2E] ALL 16/16 FUNCTION SUITES PASSED!");
 }
+
+#[tokio::test]
+#[ignore]
+async fn e2e_capture_screen_preview_live() {
+    let env = env_check::check_environment().await;
+    let adb_bin = env.adb.path.expect("adb path must be resolved");
+    let devices = adb::devices::list_devices(&adb_bin)
+        .await
+        .expect("list_devices failed");
+    let serial = devices
+        .iter()
+        .find(|d| d.state == "device")
+        .expect("expected online emulator/device")
+        .serial
+        .clone();
+
+    let preview = adb::props::capture_screen_preview(&adb_bin, &serial)
+        .await
+        .expect("capture_screen_preview failed");
+    println!(
+        "[PREVIEW] serial={} dims={}x{} data_url_len={}",
+        serial,
+        preview.width,
+        preview.height,
+        preview.data_url.len()
+    );
+    assert!(preview.data_url.starts_with("data:image/png;base64,"));
+    assert!(preview.width > 0 && preview.height > 0);
+    assert!(preview.data_url.len() > 2000);
+}

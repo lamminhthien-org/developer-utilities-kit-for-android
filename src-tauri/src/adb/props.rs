@@ -1,6 +1,7 @@
 use crate::adb::client::{run_adb, run_adb_bytes, run_adb_shell};
 use crate::adb::devices::{parse_wm_density, parse_wm_size};
-use crate::models::{CommandResult, DisplayInfo};
+use crate::models::{CommandResult, DisplayInfo, ScreenPreview};
+use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
 use chrono::Local;
 use std::path::PathBuf;
 
@@ -109,6 +110,57 @@ pub async fn take_screenshot(
     Ok(target.to_string_lossy().to_string())
 }
 
+/// Parses width and height from a PNG byte slice's IHDR chunk.
+pub fn parse_png_dimensions(bytes: &[u8]) -> Option<(i32, i32)> {
+    const PNG_SIG: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
+    if bytes.len() < 24 || &bytes[0..8] != PNG_SIG || &bytes[12..16] != b"IHDR" {
+        return None;
+    }
+    let width = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]) as i32;
+    let height = u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]) as i32;
+    if width > 0 && height > 0 {
+        Some((width, height))
+    } else {
+        None
+    }
+}
+
+/// Captures a live PNG screenshot from the device and returns it as a base64
+/// data URL together with its exact pixel dimensions.
+pub async fn capture_screen_preview(
+    adb_bin: &str,
+    serial: &str,
+) -> Result<ScreenPreview, String> {
+    let png_bytes = run_adb_bytes(adb_bin, &["-s", serial, "exec-out", "screencap", "-p"]).await?;
+    if png_bytes.is_empty() {
+        return Err("Screenshot capture returned empty data".to_string());
+    }
+
+    let (width, height) = if let Some(dims) = parse_png_dimensions(&png_bytes) {
+        dims
+    } else {
+        let info = get_display_info(adb_bin, serial).await.ok();
+        let size_str = info
+            .as_ref()
+            .and_then(|d| d.override_size.as_deref().or(d.physical_size.as_deref()));
+        size_str
+            .and_then(|s| {
+                let mut parts = s.split('x');
+                let w = parts.next()?.trim().parse::<i32>().ok()?;
+                let h = parts.next()?.trim().parse::<i32>().ok()?;
+                Some((w, h))
+            })
+            .unwrap_or((1080, 2400))
+    };
+
+    let b64 = BASE64_STANDARD.encode(&png_bytes);
+    Ok(ScreenPreview {
+        data_url: format!("data:image/png;base64,{b64}"),
+        width,
+        height,
+    })
+}
+
 pub async fn record_screen_clip(
     adb_bin: &str,
     serial: &str,
@@ -152,4 +204,26 @@ pub async fn record_screen_clip(
     }
 
     Ok(local_str)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_png_dimensions_valid() {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"\x89PNG\r\n\x1a\n");
+        bytes.extend_from_slice(&13u32.to_be_bytes());
+        bytes.extend_from_slice(b"IHDR");
+        bytes.extend_from_slice(&1080u32.to_be_bytes());
+        bytes.extend_from_slice(&2400u32.to_be_bytes());
+        assert_eq!(parse_png_dimensions(&bytes), Some((1080, 2400)));
+    }
+
+    #[test]
+    fn test_parse_png_dimensions_invalid() {
+        assert_eq!(parse_png_dimensions(b"not a png"), None);
+        assert_eq!(parse_png_dimensions(&[]), None);
+    }
 }
