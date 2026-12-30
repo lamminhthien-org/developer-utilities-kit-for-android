@@ -1,8 +1,8 @@
-use droid_deck_lib::adb;
-use droid_deck_lib::env_check;
-use droid_deck_lib::macro_engine::{parser, player, recorder};
-use droid_deck_lib::models::{AppState, GpsLocation, MacroAction, MacroScript, ScrcpyConfig};
-use droid_deck_lib::scrcpy;
+use developer_utilities_kit_for_android_lib::adb;
+use developer_utilities_kit_for_android_lib::env_check;
+use developer_utilities_kit_for_android_lib::macro_engine::{parser, player, recorder};
+use developer_utilities_kit_for_android_lib::models::{AppState, GpsLocation, MacroAction, MacroScript, ScrcpyConfig};
+use developer_utilities_kit_for_android_lib::scrcpy;
 
 /// Comprehensive live E2E test exercising every backend function against a running Android emulator/device.
 /// Run with:
@@ -82,7 +82,7 @@ async fn e2e_full_backend_on_live_emulator() {
     println!("[4/12 KEYS+SHELL] 4 keyevents OK, android={}", shell_r.stdout.trim());
 
     // 5. Screenshot Capture
-    let shot_path = format!("/tmp/droiddeck_e2e_{}.png", std::process::id());
+    let shot_path = format!("/tmp/duk_e2e_{}.png", std::process::id());
     let saved = adb::props::take_screenshot(&adb_bin, &serial, Some(&shot_path))
         .await
         .expect("take_screenshot failed");
@@ -92,7 +92,7 @@ async fn e2e_full_backend_on_live_emulator() {
     println!("[5/12 SCREENSHOT] valid PNG ({} bytes)", shot_bytes.len());
 
     // 6. Screen Clip Recording
-    let clip_path = format!("/tmp/droiddeck_e2e_{}.mp4", std::process::id());
+    let clip_path = format!("/tmp/duk_e2e_{}.mp4", std::process::id());
     let recorded = adb::props::record_screen_clip(&adb_bin, &serial, 3, Some(&clip_path))
         .await
         .expect("record_screen_clip failed");
@@ -111,7 +111,7 @@ async fn e2e_full_backend_on_live_emulator() {
         .await
         .unwrap();
     assert!(fs_res.success, "force_stop_app failed: {}", fs_res.stderr);
-    let bad_apk = adb::apps::install_apk(&adb_bin, &serial, "/tmp/nonexistent_droiddeck_test.apk").await;
+    let bad_apk = adb::apps::install_apk(&adb_bin, &serial, "/tmp/nonexistent_duk_test.apk").await;
     assert!(bad_apk.is_err() || !bad_apk.unwrap().success);
     println!(
         "[7/12 APPS] user={} total={} force_stop=OK missing_apk_error=OK",
@@ -195,7 +195,7 @@ async fn e2e_full_backend_on_live_emulator() {
         show_touches: true,
         borderless: false,
         record_path: None,
-        window_title: Some("DroidDeck Full E2E".to_string()),
+        window_title: Some("Developer Utilities Kit for Android Full E2E".to_string()),
     };
     let args = scrcpy::build_args(&sc_cfg);
     assert!(args.contains(&"--serial".to_string()));

@@ -12,7 +12,7 @@ export interface ToastItem {
   message?: string;
 }
 
-const THEME_STORAGE_KEY = "droiddeck-theme";
+const THEME_STORAGE_KEY = "duk-theme";
 
 function getInitialTheme(): Theme {
   try {

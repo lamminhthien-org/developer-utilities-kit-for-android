@@ -964,7 +964,7 @@ export function computeLogicalViewport(
 
 export function loadCustomTemplates(): DeviceScreenTemplate[] {
   try {
-    const raw = localStorage.getItem("droiddeck-custom-screen-templates");
+    const raw = localStorage.getItem("duk-custom-screen-templates");
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -976,7 +976,7 @@ export function loadCustomTemplates(): DeviceScreenTemplate[] {
 export function saveCustomTemplates(templates: DeviceScreenTemplate[]): void {
   try {
     localStorage.setItem(
-      "droiddeck-custom-screen-templates",
+      "duk-custom-screen-templates",
       JSON.stringify(templates),
     );
   } catch {

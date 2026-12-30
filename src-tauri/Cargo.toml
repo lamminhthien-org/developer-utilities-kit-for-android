@@ -1,12 +1,12 @@
 [package]
-name = "droid-deck"
+name = "developer-utilities-kit-for-android"
 version = "0.1.0"
 description = "Lightweight cross-platform Android Debug toolkit built with Tauri v2"
-authors = ["DroidDeck"]
+authors = ["Developer Utilities Kit for Android"]
 edition = "2021"
 
 [lib]
-name = "droid_deck_lib"
+name = "developer_utilities_kit_for_android_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

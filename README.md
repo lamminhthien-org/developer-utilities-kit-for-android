@@ -1,4 +1,4 @@
-# DroidDeck
+# Developer Utilities Kit for Android
 
 Lightweight, cross-platform Android Debug toolkit built with **Tauri v2**, **Rust**, **React**, and **TypeScript**.
 

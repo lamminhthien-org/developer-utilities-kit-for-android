@@ -125,7 +125,7 @@ pub async fn set_mock_gps(
         run_adb(adb_bin, &args).await
     } else {
         let cmd = format!(
-            "am broadcast -a com.droiddeck.MOCK_LOCATION --ef lat {} --ef lng {}",
+            "am broadcast -a com.developerutilitieskit.MOCK_LOCATION --ef lat {} --ef lng {}",
             location.lat, location.lng
         );
         let mut res = run_adb_shell(adb_bin, serial, &cmd).await?;

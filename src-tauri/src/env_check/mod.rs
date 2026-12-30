@@ -12,11 +12,11 @@ static ADB_VERSION_RE: Lazy<Regex> =
 static SCRCPY_VERSION_RE: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"(?i)scrcpy\s+([^\s]+)").unwrap());
 
-/// Returns the DroidDeck local bin directory where bundled/user-dropped tools can live.
+/// Returns the Developer Utilities Kit for Android local bin directory where bundled/user-dropped tools can live.
 pub fn app_bin_dir() -> String {
     dirs::data_local_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("droid-deck")
+        .join("developer-utilities-kit-for-android")
         .join("bin")
         .to_string_lossy()
         .to_string()

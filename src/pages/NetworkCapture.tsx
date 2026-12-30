@@ -307,7 +307,7 @@ export function NetworkCapturePage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `droiddeck-capture-${Date.now()}.json`;
+    a.download = `duk-capture-${Date.now()}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };

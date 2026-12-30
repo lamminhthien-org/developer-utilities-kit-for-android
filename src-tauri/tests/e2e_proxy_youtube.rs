@@ -1,11 +1,11 @@
 use std::time::Duration;
 
-use droid_deck_lib::adb;
-use droid_deck_lib::env_check;
-use droid_deck_lib::models::AppState;
-use droid_deck_lib::proxy;
+use developer_utilities_kit_for_android_lib::adb;
+use developer_utilities_kit_for_android_lib::env_check;
+use developer_utilities_kit_for_android_lib::models::AppState;
+use developer_utilities_kit_for_android_lib::proxy;
 
-/// Live E2E test for DroidDeck's built-in HTTP/HTTPS proxy with the YouTube app.
+/// Live E2E test for Developer Utilities Kit for Android's built-in HTTP/HTTPS proxy with the YouTube app.
 /// Run with:
 ///   cargo test --manifest-path src-tauri/Cargo.toml --test e2e_proxy_youtube -- --ignored --nocapture
 #[tokio::test]
@@ -18,7 +18,7 @@ async fn e2e_youtube_proxy_capture() {
     let port: u16 = 18888;
     let proxy_target = format!("10.0.2.2:{port}");
 
-    // 1. Start DroidDeck's built-in proxy server
+    // 1. Start Developer Utilities Kit for Android's built-in proxy server
     let status = proxy::start_proxy_server_headless(
         state.proxy_runtime.clone(),
         state.proxy_entries.clone(),

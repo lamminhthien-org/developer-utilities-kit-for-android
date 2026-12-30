@@ -151,7 +151,7 @@ export function SetupPage() {
             Environment Setup
           </h2>
           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-            Verify local ADB and scrcpy binaries required by DroidDeck.
+            Verify local ADB and scrcpy binaries required by Developer Utilities Kit for Android.
           </p>
         </div>
 

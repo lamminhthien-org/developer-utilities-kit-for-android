@@ -70,7 +70,7 @@ fn default_media_path(prefix: &str, ext: &str) -> Result<PathBuf, String> {
     let base_dir = dirs::picture_dir()
         .or_else(dirs::home_dir)
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("DroidDeck");
+        .join("DeveloperUtilitiesKit");
 
     std::fs::create_dir_all(&base_dir)
         .map_err(|e| format!("Failed to create output directory {}: {e}", base_dir.display()))?;
@@ -169,7 +169,7 @@ pub async fn record_screen_clip(
 ) -> Result<String, String> {
     let secs = duration_secs.clamp(1, 180);
     let ts = Local::now().format("%Y%m%d_%H%M%S");
-    let remote_path = format!("/sdcard/droiddeck_clip_{ts}.mp4");
+    let remote_path = format!("/sdcard/duk_clip_{ts}.mp4");
 
     let target = match save_path {
         Some(p) if !p.trim().is_empty() => {

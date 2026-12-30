@@ -64,8 +64,8 @@ export function Sidebar() {
             <Cpu className="h-4 w-4" />
           </div>
           <div>
-            <h1 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-              DroidDeck
+            <h1 className="text-xs font-semibold leading-tight tracking-tight text-zinc-900 dark:text-zinc-100">
+              Developer Utilities Kit for Android
             </h1>
             <p className="text-[10px] font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
               ADB Toolkit

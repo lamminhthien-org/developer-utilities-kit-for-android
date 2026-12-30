@@ -92,7 +92,7 @@ const TILE_ATTRIBUTION =
 
 function createEmeraldMarkerIcon(): L.DivIcon {
   return L.divIcon({
-    className: "droiddeck-gps-marker",
+    className: "duk-gps-marker",
     html: `
       <div style="position:relative;width:28px;height:28px;display:flex;align-items:center;justify-content:center;">
         <span style="position:absolute;inset:0;border-radius:9999px;background:rgba(16,185,129,0.28);border:1px solid rgba(16,185,129,0.5);"></span>

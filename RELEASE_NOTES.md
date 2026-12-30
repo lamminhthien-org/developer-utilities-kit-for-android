@@ -1,4 +1,42 @@
-# Release Notes — DroidDeck
+# Release Notes — Developer Utilities Kit for Android
+
+## v0.1.0 — Rebrand to Developer Utilities Kit for Android
+
+**Date:** 2026-12-30
+
+### Highlights
+
+- **Rebrand & Trademark Compliance**: Renamed project from **DroidDeck** to **Developer Utilities Kit for Android** (avoiding conflicts with existing `DroidDeck` GitHub projects and following Google's Android trademark guideline by placing `"for Android"` at the end).
+- **Repository & Identifiers Updated**:
+  - GitHub repository: `lamminhthien-org/developer-utilities-kit-for-android`
+  - Package / crate / CI artifact slug: `developer-utilities-kit-for-android`
+  - Rust library: `developer_utilities_kit_for_android_lib`
+  - Tauri bundle identifier: `com.developerutilitieskit.android`
+  - Mock GPS broadcast action: `com.developerutilitieskit.MOCK_LOCATION`
+  - Local bin / media dirs: `developer-utilities-kit-for-android/bin`, `DeveloperUtilitiesKit`
+  - Frontend storage keys / exports / marker class: `duk-theme`, `duk-custom-screen-templates`, `duk-capture-<timestamp>.json`, `duk-gps-marker`
+- **Docs & Release Workflow**: Updated `README.md`, `docs/gps-helper.md`, `RELEASE_NOTES.md`, and `.github/workflows/build.yml` release metadata.
+
+### Included Features in v0.1.0
+
+- Environment Check (`adb` / `scrcpy` auto-detection)
+- Device Manager, Wireless ADB & QR Pairing, AVD Emulator Manager (Launch, Clone, Wipe, Delete)
+- Control Center (resolution/DPI, keyevents, screenshot, screen recording, `scrcpy` mirroring)
+- Screen Simulator (Samsung/OPPO/Vivo/budget templates, notch/cutout overlays, custom templates)
+- APK & App Manager (drag-and-drop `.apk`/`.apks` install, launch, force-stop, clear data, uninstall)
+- Resource Monitor (device CPU/RAM/swap & per-app PID/CPU/PSS/RSS/Java & Native heap)
+- Interactive Shell & Logcat / Crash Logs (readable severity labels, searchable `AppSelector`)
+- Network, Interactive Map Mock GPS (Leaflet + OpenStreetMap search) & Timezone switcher
+- Built-in HTTP/HTTPS Network Capture Proxy (pure Rust + live request inspector & JSON export)
+- React Native & Metro Debug (status probe, `adb reverse`, OkHttp/`ReactNativeJS` extraction)
+- Visual No-Code Macro Engine (live screen preview, tap/swipe canvas, spam click/debounce tester)
+
+### Verification
+
+- **Frontend build**: `npm run build` (`tsc && vite build`) passed.
+- **Rust tests**: `cargo test --manifest-path src-tauri/Cargo.toml` — 43 passed, 0 failed.
+
+---
 
 ## Built-in Network Capture Proxy & Live YouTube E2E Test
 
@@ -85,6 +123,6 @@
 
 - **Frontend build**: `npm run build` (`tsc && vite build`) passed.
 - **Unit tests**: `cargo test --lib` — 27/27 passed (including new PNG IHDR dimension parsing tests).
-- **Release binary**: `npx tauri build --no-bundle` built `src-tauri/target/release/droid-deck`.
+- **Release binary**: `npx tauri build --no-bundle` built `src-tauri/target/release/developer-utilities-kit-for-android`.
 - **Live emulator test**: Tested on `Medium_Phone` (`emulator-5554`, `1080×2400`) — verified `capture_screen_preview` (`e2e_capture_screen_preview_live`), 2x spam click timing (`556ms` total), and swipe execution.
 - **UI Screenshots**: Updated `docs/screenshots/ui_06_macros.png` and added `docs/screenshots/ui_10_macro_commands.png`.
