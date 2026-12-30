@@ -13,5 +13,6 @@ pub mod power_dev;
 pub mod props;
 pub mod rn_debug;
 pub mod screen_sim;
+pub mod troubleshoot;
 pub mod ui_inspector;
 pub mod wifi_qr;

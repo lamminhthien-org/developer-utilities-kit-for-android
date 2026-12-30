@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Loader2, Wifi, X } from "lucide-react";
+import { Loader2, Wifi, Wrench, X } from "lucide-react";
 import { api } from "../lib/tauri";
 import { formatError, useUiStore } from "../store/ui";
 
@@ -7,6 +7,7 @@ interface WifiConnectModalProps {
   open: boolean;
   onClose: () => void;
   onSuccess?: () => void;
+  onTroubleshoot?: (target?: string) => void;
 }
 
 type TabMode = "connect" | "pair";
@@ -15,6 +16,7 @@ export function WifiConnectModal({
   open,
   onClose,
   onSuccess,
+  onTroubleshoot,
 }: WifiConnectModalProps) {
   const addToast = useUiStore((s) => s.addToast);
   const [tab, setTab] = useState<TabMode>("connect");
@@ -22,6 +24,7 @@ export function WifiConnectModal({
   const [pairAddress, setPairAddress] = useState("");
   const [pairCode, setPairCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [lastError, setLastError] = useState<string | null>(null);
 
   if (!open) return null;
 
@@ -30,6 +33,7 @@ export function WifiConnectModal({
     const addr = connectAddress.trim();
     if (!addr) return;
     setBusy(true);
+    setLastError(null);
     try {
       const res = await api.wifiConnect(addr);
       if (res.success) {
@@ -39,20 +43,25 @@ export function WifiConnectModal({
           message: res.message || addr,
         });
         setConnectAddress("");
+        setLastError(null);
         onSuccess?.();
         onClose();
       } else {
+        const msg = res.message || res.stderr || "Unable to connect";
+        setLastError(msg);
         addToast({
           kind: "error",
           title: "Wi-Fi connection failed",
-          message: res.message || res.stderr || "Unable to connect",
+          message: msg,
         });
       }
     } catch (err) {
+      const msg = formatError(err);
+      setLastError(msg);
       addToast({
         kind: "error",
         title: "Wi-Fi connection failed",
-        message: formatError(err),
+        message: msg,
       });
     } finally {
       setBusy(false);
@@ -65,6 +74,7 @@ export function WifiConnectModal({
     const code = pairCode.trim();
     if (!addr || !code) return;
     setBusy(true);
+    setLastError(null);
     try {
       const res = await api.wifiPair(addr, code);
       if (res.success) {
@@ -74,20 +84,25 @@ export function WifiConnectModal({
           message: res.message || "Now connect using the device IP:Port.",
         });
         setPairCode("");
+        setLastError(null);
         setTab("connect");
         onSuccess?.();
       } else {
+        const msg = res.message || res.stderr || "Check IP:Port and code";
+        setLastError(msg);
         addToast({
           kind: "error",
           title: "Pairing failed",
-          message: res.message || res.stderr || "Check IP:Port and code",
+          message: msg,
         });
       }
     } catch (err) {
+      const msg = formatError(err);
+      setLastError(msg);
       addToast({
         kind: "error",
         title: "Pairing failed",
-        message: formatError(err),
+        message: msg,
       });
     } finally {
       setBusy(false);
@@ -234,6 +249,30 @@ export function WifiConnectModal({
               </button>
             </div>
           </form>
+        )}
+
+        {lastError && (
+          <div className="mx-5 mb-4 rounded-xl border border-red-200 bg-red-50/70 p-3 dark:border-red-900/50 dark:bg-red-950/30">
+            <p className="break-words text-[11px] leading-relaxed text-red-700 dark:text-red-300">
+              {lastError}
+            </p>
+            {onTroubleshoot && (
+              <button
+                type="button"
+                onClick={() => {
+                  const target =
+                    (tab === "pair" ? pairAddress : connectAddress).trim() ||
+                    undefined;
+                  onClose();
+                  onTroubleshoot(target);
+                }}
+                className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-800 hover:bg-amber-500/25 dark:text-amber-300"
+              >
+                <Wrench className="h-3 w-3" />
+                Troubleshoot Connection
+              </button>
+            )}
+          </div>
         )}
       </div>
     </div>

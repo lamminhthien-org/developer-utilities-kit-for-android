@@ -37,6 +37,10 @@ pub fn run() {
             commands::list_mdns_services,
             commands::start_wifi_qr_watcher,
             commands::stop_wifi_qr_watcher,
+            // Connection Troubleshooter
+            commands::restart_adb_server,
+            commands::diagnose_connection,
+            commands::reset_usb_tcpip,
             // Display / Keys / Media
             commands::get_display_info,
             commands::set_resolution,

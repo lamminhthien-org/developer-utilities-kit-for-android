@@ -106,6 +106,34 @@ pub async fn stop_wifi_qr_watcher(state: State<'_, AppState>) -> Result<(), Stri
     Ok(())
 }
 
+// ---------------- Connection Troubleshooter ----------------
+
+#[tauri::command]
+pub async fn restart_adb_server(state: State<'_, AppState>) -> Result<CommandResult, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::troubleshoot::restart_adb_server(&adb_bin).await
+}
+
+#[tauri::command]
+pub async fn diagnose_connection(
+    state: State<'_, AppState>,
+    mode: String,
+    target: Option<String>,
+) -> Result<TroubleshootReport, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::troubleshoot::diagnose_connection(&adb_bin, &mode, target.as_deref()).await
+}
+
+#[tauri::command]
+pub async fn reset_usb_tcpip(
+    state: State<'_, AppState>,
+    serial: String,
+    port: Option<u16>,
+) -> Result<CommandResult, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::troubleshoot::reset_usb_tcpip(&adb_bin, &serial, port.unwrap_or(5555)).await
+}
+
 // ---------------- Display, Keys & Media ----------------
 
 #[tauri::command]

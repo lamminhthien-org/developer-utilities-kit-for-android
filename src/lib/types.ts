@@ -116,6 +116,31 @@ export interface WifiPairingEvent {
 }
 
 // ============================================================
+// Connection Troubleshooter
+// ============================================================
+
+export interface TroubleshootCheck {
+  id: string;
+  title: string;
+  status: "ok" | "warn" | "error" | "info" | string;
+  detail: string;
+  hint: string | null;
+  action: "restart_adb" | "enable_tcpip" | "open_qr" | "copy_log" | string | null;
+}
+
+export interface TroubleshootReport {
+  mode: "wireless" | "cable" | string;
+  target: string | null;
+  adbVersion: string | null;
+  logPath: string | null;
+  recentErrors: string[];
+  mdnsServices: MdnsService[];
+  tcpReachable: boolean | null;
+  checks: TroubleshootCheck[];
+  logTail: string[];
+}
+
+// ============================================================
 // Scrcpy
 // ============================================================
 

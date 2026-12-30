@@ -49,6 +49,7 @@ import type {
   ScrcpyConfig,
   ScrcpySession,
   TopActivityInfo,
+  TroubleshootReport,
   UiDebugFlags,
   UiSnapshot,
   WifiPairingEvent,
@@ -76,6 +77,19 @@ export const api = {
   startWifiQrWatcher: (serviceName: string, password: string) =>
     invoke<void>("start_wifi_qr_watcher", { serviceName, password }),
   stopWifiQrWatcher: () => invoke<void>("stop_wifi_qr_watcher"),
+
+  // Connection Troubleshooter
+  restartAdbServer: () => invoke<CommandResult>("restart_adb_server"),
+  diagnoseConnection: (mode: "wireless" | "cable", target?: string | null) =>
+    invoke<TroubleshootReport>("diagnose_connection", {
+      mode,
+      target: target ?? null,
+    }),
+  resetUsbTcpip: (serial: string, port?: number) =>
+    invoke<CommandResult>("reset_usb_tcpip", {
+      serial,
+      port: port ?? 5555,
+    }),
 
   // Display, Keys & Media
   getDisplayInfo: (serial: string) => invoke<DisplayInfo>("get_display_info", { serial }),

@@ -147,6 +147,35 @@ pub struct WifiPairingEvent {
 }
 
 // ============================================================
+// Connection Troubleshooter Models
+// ============================================================
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TroubleshootCheck {
+    pub id: String,
+    pub title: String,
+    pub status: String, // "ok" | "warn" | "error" | "info"
+    pub detail: String,
+    pub hint: Option<String>,
+    pub action: Option<String>, // "restart_adb" | "enable_tcpip" | "open_qr" | "copy_log"
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TroubleshootReport {
+    pub mode: String, // "wireless" | "cable"
+    pub target: Option<String>,
+    pub adb_version: Option<String>,
+    pub log_path: Option<String>,
+    pub recent_errors: Vec<String>,
+    pub mdns_services: Vec<MdnsService>,
+    pub tcp_reachable: Option<bool>,
+    pub checks: Vec<TroubleshootCheck>,
+    pub log_tail: Vec<String>,
+}
+
+// ============================================================
 // Scrcpy Models
 // ============================================================
 
