@@ -28,6 +28,10 @@ Lightweight, cross-platform Android Debug toolkit built with **Tauri v2**, **Rus
 | --- | --- |
 | ![Logcat & Crash Logs](docs/screenshots/ui_13_logcat_crashes.png) | ![Network Capture](docs/screenshots/ui_15_net_capture_mitmproxy.png) |
 
+| Network Throttle & Disconnect Simulator |
+| --- |
+| ![Network Throttle & Disconnect Simulator](docs/screenshots/ui_16_network_throttle.png) |
+
 ### Screen Simulator — Real Device Testing (YouTube)
 
 Applied live to `emulator-5554` using `wm size`, `wm density`, and Android cutout emulation overlays (`cmd overlay`):
@@ -175,4 +179,4 @@ Bundling is configured in [src-tauri/tauri.conf.json](src-tauri/tauri.conf.json)
 - **Windows (`windows-latest`)**: Produces `.msi` and NSIS `.exe` installers.
 - **Linux (`ubuntu-22.04`)**: Produces `.deb` and `.AppImage` bundles.
 
-The CI workflow runs `npm run build` and `cargo test --manifest-path src-tauri/Cargo.toml` before building release bundles via `tauri-apps/tauri-action@v0` on `v*` tag pushes or manual `workflow_dispatch`.
+The CI workflow runs `npm run build` and `cargo test --manifest-path src-tauri/Cargo.toml` before building and publishing release bundles via `tauri-apps/tauri-action@v0` on the GitHub Releases page. It only triggers on `v*` release tag pushes (or manual `workflow_dispatch`), not on regular code pushes or pull requests.
