@@ -1,5 +1,22 @@
 # Release Notes — Developer Utilities Kit for Android
 
+## v0.4.1 — UI Inspector State Persistence
+
+**Date:** 2026-12-31
+
+### Highlights
+
+- **UI Inspector State Persistence (`src/store/uiInspector.ts`, `src/pages/UiInspector.tsx`)**:
+  - Moved UI Inspector state (`snapshot`, `snapshotSerial`, `selectedId`, `expandedIds`, `showOverlayBoxes`, `search`, `clickableOnly`, and `debugFlags`) into a dedicated Zustand store so switching to other sidebar pages and returning preserves your captured screenshot, hierarchy tree, expanded nodes, selection, and filters.
+- **Version Sync**:
+  - Bumped version to `0.4.1` across `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json`.
+
+### Verification
+
+- **Frontend build**: `npm run build` (`tsc && vite build`) passed in 1.14s.
+
+---
+
 ## v0.4.0 — Six New Android Debug & Profiling Suites
 
 **Date:** 2026-12-30
