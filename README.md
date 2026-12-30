@@ -2,6 +2,27 @@
 
 Lightweight, cross-platform Android Debug toolkit built with **Tauri v2**, **Rust**, **React**, and **TypeScript**.
 
+## Screenshots
+
+| Devices Hub | Control Center |
+| --- | --- |
+| ![Devices Hub](docs/screenshots/ui_01_devices.png) | ![Control Center](docs/screenshots/ui_03_control.png) |
+
+| Apps & APK Installer | Network & Mock GPS |
+| --- | --- |
+| ![Apps & APK Installer](docs/screenshots/ui_04_apps.png) | ![Network & Mock GPS](docs/screenshots/ui_05_network_gps.png) |
+
+| Macro Engine | Wireless QR Pairing |
+| --- | --- |
+| ![Macro Engine](docs/screenshots/ui_06_macros.png) | ![Wireless QR Pairing](docs/screenshots/ui_07_qr_modal.png) |
+
+<details>
+<summary>Environment Setup</summary>
+
+![Environment Setup](docs/screenshots/ui_02_setup.png)
+
+</details>
+
 ## Features
 
 - **Environment Check** — Detects installed `adb` and `scrcpy` binaries and resolves custom paths automatically.
