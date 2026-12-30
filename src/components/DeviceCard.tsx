@@ -1,4 +1,5 @@
 import {
+  Activity,
   Battery,
   BatteryCharging,
   Check,
@@ -6,7 +7,9 @@ import {
   MonitorPlay,
   Network,
   RefreshCw,
+  ScrollText,
   Smartphone,
+  Terminal,
   Unplug,
   Usb,
   Wifi,
@@ -22,6 +25,9 @@ interface DeviceCardProps {
   onLaunchScrcpy: (serial: string) => void;
   onDisconnect: (serial: string) => void;
   onRefresh: (serial: string) => void;
+  onOpenShell?: (serial: string) => void;
+  onOpenLogs?: (serial: string) => void;
+  onOpenMonitor?: (serial: string) => void;
 }
 
 function getTransportBadge(transport: string) {
@@ -83,6 +89,9 @@ export function DeviceCard({
   onLaunchScrcpy,
   onDisconnect,
   onRefresh,
+  onOpenShell,
+  onOpenLogs,
+  onOpenMonitor,
 }: DeviceCardProps) {
   const transport = getTransportBadge(device.transport);
   const TransportIcon = transport.icon;
@@ -241,6 +250,45 @@ export function DeviceCard({
           </button>
         )}
       </div>
+
+      {/* Quick tools: Shell / Logs / Monitor */}
+      {(onOpenShell || onOpenLogs || onOpenMonitor) && (
+        <div className="mt-2 grid grid-cols-3 gap-1.5 border-t border-zinc-100 pt-2.5 dark:border-zinc-800/80">
+          {onOpenShell && (
+            <button
+              type="button"
+              onClick={() => onOpenShell(device.serial)}
+              disabled={!isOnline}
+              className="inline-flex items-center justify-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-[10px] font-medium text-zinc-600 transition-colors hover:border-emerald-500/40 hover:text-emerald-600 disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400 dark:hover:text-emerald-400"
+            >
+              <Terminal className="h-3 w-3" />
+              Shell
+            </button>
+          )}
+          {onOpenLogs && (
+            <button
+              type="button"
+              onClick={() => onOpenLogs(device.serial)}
+              disabled={!isOnline}
+              className="inline-flex items-center justify-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-[10px] font-medium text-zinc-600 transition-colors hover:border-sky-500/40 hover:text-sky-600 disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400 dark:hover:text-sky-400"
+            >
+              <ScrollText className="h-3 w-3" />
+              Logs
+            </button>
+          )}
+          {onOpenMonitor && (
+            <button
+              type="button"
+              onClick={() => onOpenMonitor(device.serial)}
+              disabled={!isOnline}
+              className="inline-flex items-center justify-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-[10px] font-medium text-zinc-600 transition-colors hover:border-violet-500/40 hover:text-violet-600 disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400 dark:hover:text-violet-400"
+            >
+              <Activity className="h-3 w-3" />
+              Monitor
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

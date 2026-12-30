@@ -20,6 +20,14 @@ Lightweight, cross-platform Android Debug toolkit built with **Tauri v2**, **Rus
 | --- | --- |
 | ![Macro Engine](docs/screenshots/ui_06_macros.png) | ![Wireless QR Pairing](docs/screenshots/ui_07_qr_modal.png) |
 
+| Resource Monitor (CPU / RAM / Per-App) | Interactive Shell (Per Device) |
+| --- | --- |
+| ![Resource Monitor](docs/screenshots/ui_11_monitor.png) | ![Interactive Shell](docs/screenshots/ui_12_shell.png) |
+
+| Logcat & Crash Logs |
+| --- |
+| ![Logcat & Crash Logs](docs/screenshots/ui_13_logcat_crashes.png) |
+
 <details>
 <summary>Environment Setup</summary>
 
@@ -35,7 +43,9 @@ Lightweight, cross-platform Android Debug toolkit built with **Tauri v2**, **Rus
 - **Display, Keys & Media** — Inspects display info, overrides resolution/density, sends hardware keyevents, captures screenshots, records screen clips, and runs shell commands.
 - **scrcpy Integration** — Builds configurable `scrcpy` CLI flags, launches/stops mirroring sessions, and tracks active sessions.
 - **AVD Emulator Manager** — Lists Android Virtual Devices and supports one-click Launch, Clone, Wipe Data, and Delete.
-- **APK & App Manager** — Global native Tauri v2 drag-and-drop `.apk`/`.apks` installer, launch, force-stop, clear data, and uninstall.
+- **APK & App Manager** — Global native Tauri v2 drag-and-drop `.apk`/`.apks` installer, launch, force-stop, clear data, uninstall, and one-click jump to Monitor or Logcat.
+- **Resource Monitor (Device & Per-App)** — Live CPU, RAM, swap, and top-process monitoring with sparklines, plus per-app profiling (PID, CPU %, PSS/RSS RAM, Java Heap, Native Heap).
+- **Interactive Shell & Logcat / Crash Logs** — Per-device ADB shell history with quick commands and OS terminal launch (`adb -s <serial> shell`), live streaming `logcat` filtered by selected app/package/buffer/level, and dedicated crash detection + `-b crash` buffer loader.
 - **Network, Interactive Map Mock GPS & Timezone** — Toggles Wi-Fi/data/airplane mode, sets HTTP proxy, picks mock GPS coordinates on a Leaflet map with OpenStreetMap search dropdown and custom lat/lng/alt, and changes device timezone.
 - **React Native & Metro Debug** — Probes Metro bundler status, runs `adb reverse`, reloads/opens dev menu, captures live `logcat` console logs, and extracts HTTP/network entries from OkHttp & `ReactNativeJS`.
 - **Macro Engine** — Records `getevent` touch streams, parses raw logs into reusable actions, saves/loads JSON scripts, and plays macros back with progress events.
@@ -119,7 +129,8 @@ All frontend calls go through typed wrappers in [src/lib/tauri.ts](src/lib/tauri
 | Wireless & QR | `wifi_connect`, `wifi_disconnect`, `wifi_pair`, `generate_wifi_qr`, `list_mdns_services`, `start_wifi_qr_watcher`, `stop_wifi_qr_watcher` |
 | Display, Keys & Media | `get_display_info`, `set_resolution`, `set_density`, `send_keyevent`, `take_screenshot`, `record_screen_clip`, `run_shell_command` |
 | scrcpy | `build_scrcpy_args`, `launch_scrcpy`, `stop_scrcpy`, `list_scrcpy_sessions` |
-| Apps (APK Manager) | `list_apps`, `install_apk`, `uninstall_app`, `clear_app_data`, `force_stop_app` |
+| Apps (APK Manager) | `list_apps`, `install_apk`, `uninstall_app`, `clear_app_data`, `force_stop_app`, `launch_app_package` |
+| Monitor & Logcat / Shell | `get_device_metrics`, `get_app_pids`, `start_logcat_stream`, `stop_logcat_stream`, `get_crash_logs`, `open_external_shell` |
 | Network & GPS | `get_network_state`, `set_wifi_enabled`, `set_data_enabled`, `set_airplane_mode`, `set_http_proxy`, `set_mock_gps` |
 | Macro Engine | `start_macro_recording`, `stop_macro_recording`, `play_macro`, `stop_macro_playback`, `parse_getevent_sample`, `save_macro_json`, `load_macro_json` |
 
@@ -128,6 +139,7 @@ All frontend calls go through typed wrappers in [src/lib/tauri.ts](src/lib/tauri
 - `devices-changed` — Emits updated `DeviceInfo[]` when connected devices change.
 - `wifi-pairing-event` — Emits progress updates during wireless QR pairing.
 - `macro-playback-event` — Emits progress and completion state during macro playback.
+- `logcat-event` — Emits parsed live `logcat` entries with crash detection flags.
 
 ## Multi-Platform Packaging
 

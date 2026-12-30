@@ -394,6 +394,18 @@ export function DevicesPage() {
                   onLaunchScrcpy={(s) => void handleLaunchScrcpy(s)}
                   onDisconnect={(s) => void handleDisconnect(s)}
                   onRefresh={(s) => void handleRefreshOne(s)}
+                  onOpenShell={(s) => {
+                    setActiveSerial(s);
+                    useUiStore.getState().openShellForDevice();
+                  }}
+                  onOpenLogs={(s) => {
+                    setActiveSerial(s);
+                    useUiStore.getState().openLogsForApp(null);
+                  }}
+                  onOpenMonitor={(s) => {
+                    setActiveSerial(s);
+                    useUiStore.getState().openMonitorForApp(null);
+                  }}
                 />
               ))}
             </div>

@@ -303,6 +303,80 @@ pub struct MetroStatus {
 }
 
 // ============================================================
+// Device Monitor & Logcat Models
+// ============================================================
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProcessMetric {
+    pub pid: u32,
+    pub user: String,
+    pub cpu_percent: f64,
+    pub mem_percent: f64,
+    pub res_mb: f64,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppResourceMetric {
+    pub package_name: String,
+    pub pids: Vec<u32>,
+    pub running: bool,
+    pub cpu_percent: f64,
+    pub pss_mb: f64,
+    pub rss_mb: f64,
+    pub java_heap_mb: Option<f64>,
+    pub native_heap_mb: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceMetrics {
+    pub serial: String,
+    pub timestamp_ms: u64,
+    pub cpu_percent: f64,
+    pub cpu_cores: u32,
+    pub load_avg: Option<String>,
+    pub ram_total_mb: f64,
+    pub ram_used_mb: f64,
+    pub ram_available_mb: f64,
+    pub ram_percent: f64,
+    pub swap_total_mb: f64,
+    pub swap_used_mb: f64,
+    pub top_processes: Vec<ProcessMetric>,
+    pub app_metric: Option<AppResourceMetric>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LogcatEntry {
+    pub id: String,
+    pub timestamp: String,
+    pub level: String,
+    pub tag: String,
+    pub pid: Option<String>,
+    pub message: String,
+    pub is_crash: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LogcatConfig {
+    pub serial: String,
+    pub package_name: Option<String>,
+    pub buffer: String, // "all" | "main" | "crash" | "system" | "events"
+    pub search: Option<String>,
+    pub crashes_only: bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct CpuSample {
+    pub total: u64,
+    pub idle: u64,
+}
+
+// ============================================================
 // Shared App State
 // ============================================================
 
@@ -322,6 +396,8 @@ pub struct AppState {
     pub macro_stop_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
     pub qr_stop_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
     pub rn_log_stop_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
+    pub logcat_stop_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
+    pub prev_cpu_samples: Arc<Mutex<HashMap<String, CpuSample>>>,
 }
 
 impl Default for AppState {
@@ -334,6 +410,8 @@ impl Default for AppState {
             macro_stop_tx: Arc::new(Mutex::new(None)),
             qr_stop_tx: Arc::new(Mutex::new(None)),
             rn_log_stop_tx: Arc::new(Mutex::new(None)),
+            logcat_stop_tx: Arc::new(Mutex::new(None)),
+            prev_cpu_samples: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 }

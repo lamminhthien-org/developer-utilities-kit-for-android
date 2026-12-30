@@ -5,9 +5,12 @@ import type {
   AvdInfo,
   CommandResult,
   DeviceInfo,
+  DeviceMetrics,
   DisplayInfo,
   EnvStatus,
   GpsLocation,
+  LogcatConfig,
+  LogcatEntry,
   MacroAction,
   MacroPlaybackConfig,
   MacroPlaybackEvent,
@@ -153,6 +156,25 @@ export const api = {
   launchAppPackage: (serial: string, packageName: string) =>
     invoke<CommandResult>("launch_app_package", { serial, packageName }),
 
+  // Monitor & Logcat / Shell
+  getDeviceMetrics: (serial: string, packageName?: string | null) =>
+    invoke<DeviceMetrics>("get_device_metrics", {
+      serial,
+      packageName: packageName ?? null,
+    }),
+  getAppPids: (serial: string, packageName: string) =>
+    invoke<number[]>("get_app_pids", { serial, packageName }),
+  startLogcatStream: (config: LogcatConfig) =>
+    invoke<void>("start_logcat_stream", { config }),
+  stopLogcatStream: () => invoke<void>("stop_logcat_stream"),
+  getCrashLogs: (serial: string, packageName?: string | null) =>
+    invoke<LogcatEntry[]>("get_crash_logs", {
+      serial,
+      packageName: packageName ?? null,
+    }),
+  openExternalShell: (serial: string) =>
+    invoke<void>("open_external_shell", { serial }),
+
   // Events
   onDevicesChanged: (cb: (devices: DeviceInfo[]) => void): Promise<UnlistenFn> =>
     listen<DeviceInfo[]>("devices-changed", (e) => cb(e.payload)),
@@ -166,4 +188,6 @@ export const api = {
     listen<RnLogEntry>("rn-log-event", (e) => cb(e.payload)),
   onRnNetworkEvent: (cb: (entry: RnNetworkEntry) => void): Promise<UnlistenFn> =>
     listen<RnNetworkEntry>("rn-network-event", (e) => cb(e.payload)),
+  onLogcatEvent: (cb: (entry: LogcatEntry) => void): Promise<UnlistenFn> =>
+    listen<LogcatEntry>("logcat-event", (e) => cb(e.payload)),
 };

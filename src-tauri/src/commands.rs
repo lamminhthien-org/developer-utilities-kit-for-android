@@ -498,3 +498,60 @@ pub async fn launch_app_package(
     let adb_bin = adb::client::get_adb_path(&state).await?;
     adb::apps::launch_app(&adb_bin, &serial, &package_name).await
 }
+
+// ---------------- Monitor & Logcat / Shell ----------------
+
+#[tauri::command]
+pub async fn get_device_metrics(
+    state: State<'_, AppState>,
+    serial: String,
+    package_name: Option<String>,
+) -> Result<DeviceMetrics, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::monitor::get_device_metrics(&state, &adb_bin, &serial, package_name.as_deref()).await
+}
+
+#[tauri::command]
+pub async fn get_app_pids(
+    state: State<'_, AppState>,
+    serial: String,
+    package_name: String,
+) -> Result<Vec<u32>, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::monitor::get_app_pids(&adb_bin, &serial, &package_name).await
+}
+
+#[tauri::command]
+pub async fn start_logcat_stream(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    config: LogcatConfig,
+) -> Result<(), String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::logcat::start_logcat_stream(app, &state, adb_bin, config).await
+}
+
+#[tauri::command]
+pub async fn stop_logcat_stream(state: State<'_, AppState>) -> Result<(), String> {
+    adb::logcat::stop_logcat_stream(&state).await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn get_crash_logs(
+    state: State<'_, AppState>,
+    serial: String,
+    package_name: Option<String>,
+) -> Result<Vec<LogcatEntry>, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::logcat::get_crash_logs(&adb_bin, &serial, package_name).await
+}
+
+#[tauri::command]
+pub async fn open_external_shell(
+    state: State<'_, AppState>,
+    serial: String,
+) -> Result<(), String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::logcat::open_external_shell(&adb_bin, &serial)
+}

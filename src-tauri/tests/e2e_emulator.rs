@@ -328,3 +328,57 @@ async fn e2e_capture_screen_preview_live() {
     assert!(preview.width > 0 && preview.height > 0);
     assert!(preview.data_url.len() > 2000);
 }
+
+#[tokio::test]
+#[ignore]
+async fn e2e_monitor_and_crash_logs_live() {
+    let state = AppState::default();
+    let env = env_check::check_environment().await;
+    let adb_bin = env.adb.path.expect("adb path must be resolved");
+    let devices = adb::devices::list_devices(&adb_bin)
+        .await
+        .expect("list_devices failed");
+    let serial = devices
+        .iter()
+        .find(|d| d.state == "device")
+        .expect("expected online emulator/device")
+        .serial
+        .clone();
+
+    // 1. Live PID lookup
+    let pids = adb::monitor::get_app_pids(&adb_bin, &serial, "com.android.systemui")
+        .await
+        .expect("get_app_pids failed");
+    assert!(!pids.is_empty(), "com.android.systemui should be running");
+
+    // 2. Device + App resource metrics (2 samples for /proc/stat delta)
+    let m1 = adb::monitor::get_device_metrics(&state, &adb_bin, &serial, Some("com.android.systemui"))
+        .await
+        .expect("get_device_metrics sample 1 failed");
+    tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+    let m2 = adb::monitor::get_device_metrics(&state, &adb_bin, &serial, Some("com.android.systemui"))
+        .await
+        .expect("get_device_metrics sample 2 failed");
+
+    println!(
+        "[MONITOR] serial={} cpu1={:.1}% cpu2={:.1}% cores={} ram={:.0}/{:.0}MB ({:.1}%) top={}",
+        m2.serial, m1.cpu_percent, m2.cpu_percent, m2.cpu_cores, m2.ram_used_mb, m2.ram_total_mb, m2.ram_percent, m2.top_processes.len()
+    );
+    assert!(m2.ram_total_mb > 500.0);
+    assert!(m2.cpu_cores >= 1);
+    assert!(!m2.top_processes.is_empty());
+
+    let app_m = m2.app_metric.expect("app_metric should be present");
+    println!(
+        "[APP_MONITOR] pkg={} running={} pids={:?} cpu={:.1}% pss={:.1}MB rss={:.1}MB java={:?} native={:?}",
+        app_m.package_name, app_m.running, app_m.pids, app_m.cpu_percent, app_m.pss_mb, app_m.rss_mb, app_m.java_heap_mb, app_m.native_heap_mb
+    );
+    assert!(app_m.running);
+    assert!(app_m.pss_mb > 1.0);
+
+    // 3. Crash buffer snapshot
+    let crashes = adb::logcat::get_crash_logs(&adb_bin, &serial, None)
+        .await
+        .expect("get_crash_logs failed");
+    println!("[CRASH_LOGS] count={}", crashes.len());
+}

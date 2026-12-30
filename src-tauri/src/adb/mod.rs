@@ -2,6 +2,8 @@ pub mod apps;
 pub mod client;
 pub mod devices;
 pub mod emulator;
+pub mod logcat;
+pub mod monitor;
 pub mod network;
 pub mod props;
 pub mod rn_debug;

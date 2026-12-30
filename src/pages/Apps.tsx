@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
+  Activity,
   Eraser,
   FolderOpen,
   Loader2,
   Package,
   Play,
   RefreshCw,
+  ScrollText,
   Search,
   Square,
   Trash2,
@@ -20,6 +22,8 @@ import { formatError, useUiStore } from "../store/ui";
 export function AppsPage() {
   const activeSerial = useDevicesStore((s) => s.activeSerial);
   const addToast = useUiStore((s) => s.addToast);
+  const openMonitorForApp = useUiStore((s) => s.openMonitorForApp);
+  const openLogsForApp = useUiStore((s) => s.openLogsForApp);
 
   const [packages, setPackages] = useState<AppPackage[]>([]);
   const [includeSystem, setIncludeSystem] = useState(false);
@@ -351,6 +355,26 @@ export function AppsPage() {
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={busy || !activeSerial}
+                      onClick={() => openMonitorForApp(pkg.packageName)}
+                      title="Monitor app CPU & RAM"
+                      className="inline-flex items-center gap-1 rounded-md border border-violet-500/30 bg-violet-500/10 px-2 py-1 text-[11px] font-medium text-violet-700 hover:bg-violet-500/20 disabled:opacity-40 dark:text-violet-400"
+                    >
+                      <Activity className="h-3 w-3" />
+                      Monitor
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy || !activeSerial}
+                      onClick={() => openLogsForApp(pkg.packageName)}
+                      title="View app logcat & crash logs"
+                      className="inline-flex items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[11px] font-medium text-sky-700 hover:bg-sky-500/20 disabled:opacity-40 dark:text-sky-400"
+                    >
+                      <ScrollText className="h-3 w-3" />
+                      Logs
+                    </button>
                     <button
                       type="button"
                       disabled={busy || !activeSerial}

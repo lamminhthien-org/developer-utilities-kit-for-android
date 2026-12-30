@@ -81,6 +81,13 @@ pub fn run() {
             commands::setup_metro_reverse,
             commands::probe_metro_status,
             commands::launch_app_package,
+            // Monitor & Logcat / Shell
+            commands::get_device_metrics,
+            commands::get_app_pids,
+            commands::start_logcat_stream,
+            commands::stop_logcat_stream,
+            commands::get_crash_logs,
+            commands::open_external_shell,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

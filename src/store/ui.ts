@@ -39,11 +39,20 @@ function applyThemeClass(theme: Theme): void {
 const initialTheme = getInitialTheme();
 applyThemeClass(initialTheme);
 
+export type ShellLogsTab = "shell" | "logcat";
+
 interface UiState {
   page: AppPage;
+  shellLogsTab: ShellLogsTab;
+  targetPackage: string | null;
   theme: Theme;
   toasts: ToastItem[];
   setPage: (page: AppPage) => void;
+  setShellLogsTab: (tab: ShellLogsTab) => void;
+  setTargetPackage: (pkg: string | null) => void;
+  openShellForDevice: () => void;
+  openLogsForApp: (pkg?: string | null) => void;
+  openMonitorForApp: (pkg?: string | null) => void;
   setTheme: (theme: Theme) => void;
   toggleTheme: () => void;
   addToast: (toast: Omit<ToastItem, "id">, durationMs?: number) => void;
@@ -52,10 +61,19 @@ interface UiState {
 
 export const useUiStore = create<UiState>((set, get) => ({
   page: "devices",
+  shellLogsTab: "shell",
+  targetPackage: null,
   theme: initialTheme,
   toasts: [],
 
   setPage: (page) => set({ page }),
+  setShellLogsTab: (shellLogsTab) => set({ shellLogsTab }),
+  setTargetPackage: (targetPackage) => set({ targetPackage }),
+  openShellForDevice: () => set({ page: "shell-logs", shellLogsTab: "shell" }),
+  openLogsForApp: (pkg = null) =>
+    set({ page: "shell-logs", shellLogsTab: "logcat", targetPackage: pkg }),
+  openMonitorForApp: (pkg = null) =>
+    set({ page: "monitor", targetPackage: pkg }),
 
   setTheme: (theme) => {
     applyThemeClass(theme);

@@ -8,9 +8,11 @@ import { AppsPage } from "./pages/Apps";
 import { ControlPage } from "./pages/Control";
 import { DevicesPage } from "./pages/Devices";
 import { MacrosPage } from "./pages/Macros";
+import { MonitorPage } from "./pages/Monitor";
 import { NetworkGpsPage } from "./pages/NetworkGps";
 import { RnDebugPage } from "./pages/RnDebug";
 import { SetupPage } from "./pages/Setup";
+import { ShellLogsPage } from "./pages/ShellLogs";
 import { useDevicesStore } from "./store/devices";
 import { formatError, useUiStore } from "./store/ui";
 
@@ -177,6 +179,10 @@ export function App() {
         return <ControlPage />;
       case "apps":
         return <AppsPage />;
+      case "monitor":
+        return <MonitorPage />;
+      case "shell-logs":
+        return <ShellLogsPage />;
       case "network-gps":
         return <NetworkGpsPage />;
       case "rn-debug":

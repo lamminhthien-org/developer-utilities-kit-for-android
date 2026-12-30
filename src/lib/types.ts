@@ -230,11 +230,71 @@ export interface MetroStatus {
   message: string;
 }
 
+// ============================================================
+// Device Monitor & Logcat / Shell
+// ============================================================
+
+export interface ProcessMetric {
+  pid: number;
+  user: string;
+  cpuPercent: number;
+  memPercent: number;
+  resMb: number;
+  name: string;
+}
+
+export interface AppResourceMetric {
+  packageName: string;
+  pids: number[];
+  running: boolean;
+  cpuPercent: number;
+  pssMb: number;
+  rssMb: number;
+  javaHeapMb: number | null;
+  nativeHeapMb: number | null;
+}
+
+export interface DeviceMetrics {
+  serial: string;
+  timestampMs: number;
+  cpuPercent: number;
+  cpuCores: number;
+  loadAvg: string | null;
+  ramTotalMb: number;
+  ramUsedMb: number;
+  ramAvailableMb: number;
+  ramPercent: number;
+  swapTotalMb: number;
+  swapUsedMb: number;
+  topProcesses: ProcessMetric[];
+  appMetric: AppResourceMetric | null;
+}
+
+export interface LogcatEntry {
+  id: string;
+  timestamp: string;
+  level: "V" | "D" | "I" | "W" | "E" | "F" | string;
+  tag: string;
+  pid: string | null;
+  message: string;
+  isCrash: boolean;
+}
+
+export interface LogcatConfig {
+  serial: string;
+  packageName: string | null;
+  buffer: "all" | "main" | "crash" | "system" | "events";
+  search: string | null;
+  crashesOnly: boolean;
+}
+
 export type AppPage =
   | "setup"
   | "devices"
   | "control"
   | "apps"
+  | "monitor"
+  | "shell-logs"
   | "network-gps"
   | "rn-debug"
   | "macros";
