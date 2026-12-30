@@ -1,8 +1,11 @@
-use std::path::PathBuf;
+use std::fs::File;
+use std::io;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Instant;
 
 use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
+use flate2::read::GzDecoder;
 use once_cell::sync::OnceCell;
 use rapidocr_core::config::{
     DetConfig, InferenceOptions, LimitType, PipelineConfig, RapidOcrConfig, RecConfig,
@@ -20,6 +23,7 @@ struct ModelSpec {
     id: &'static str,
     label: &'static str,
     rec_file: &'static str,
+    rec_gz_file: Option<&'static str>,
     dict_file: &'static str,
     rec_width: usize,
 }
@@ -28,6 +32,7 @@ const LATIN_SPEC: ModelSpec = ModelSpec {
     id: MODEL_ID_LATIN,
     label: "PP-OCRv5 Mobile (Latin Fast)",
     rec_file: "latin_PP-OCRv5_rec_mobile.onnx",
+    rec_gz_file: None,
     dict_file: "ppocrv5_latin_dict.txt",
     rec_width: 320,
 };
@@ -36,6 +41,7 @@ const VIETNAMESE_SPEC: ModelSpec = ModelSpec {
     id: MODEL_ID_VIETNAMESE,
     label: "PP-OCRv6 Medium (Vietnamese)",
     rec_file: "vi_PP-OCRv6_medium_rec.onnx",
+    rec_gz_file: Some("vi_PP-OCRv6_medium_rec.onnx.gz"),
     dict_file: "vi_ppocr_keys.txt",
     rec_width: 640,
 };
@@ -136,6 +142,90 @@ fn find_model_dir(app: Option<&AppHandle>) -> Option<PathBuf> {
         .find(|dir| dir.join(DET_MODEL_FILE).is_file())
 }
 
+fn find_rec_artifact(model_dir: &Path, spec: &ModelSpec) -> Option<(PathBuf, bool)> {
+    let raw = model_dir.join(spec.rec_file);
+    if raw.is_file() {
+        return Some((raw, false));
+    }
+    if let Some(gz_name) = spec.rec_gz_file {
+        let gz = model_dir.join(gz_name);
+        if gz.is_file() {
+            return Some((gz, true));
+        }
+    }
+    None
+}
+
+fn ocr_cache_dir(app: Option<&AppHandle>) -> PathBuf {
+    if let Some(handle) = app {
+        if let Ok(dir) = handle.path().app_cache_dir() {
+            return dir.join("ocr");
+        }
+    }
+    dirs::cache_dir()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("developer-utilities-kit-for-android")
+        .join("ocr")
+}
+
+fn ensure_rec_model_path(
+    app: Option<&AppHandle>,
+    model_dir: &Path,
+    spec: &ModelSpec,
+) -> Result<PathBuf, String> {
+    let (artifact_path, is_gz) = find_rec_artifact(model_dir, spec).ok_or_else(|| {
+        format!(
+            "Missing {} model file ({}{}) in {}.",
+            spec.label,
+            spec.rec_file,
+            spec.rec_gz_file
+                .map(|g| format!(" or {g}"))
+                .unwrap_or_default(),
+            model_dir.display()
+        )
+    })?;
+
+    if !is_gz {
+        return Ok(artifact_path);
+    }
+
+    let cache_dir = ocr_cache_dir(app);
+    std::fs::create_dir_all(&cache_dir)
+        .map_err(|e| format!("Failed to create OCR cache dir {}: {e}", cache_dir.display()))?;
+
+    let extracted_path = cache_dir.join(spec.rec_file);
+    if extracted_path
+        .metadata()
+        .map(|m| m.is_file() && m.len() > 0)
+        .unwrap_or(false)
+    {
+        return Ok(extracted_path);
+    }
+
+    let tmp_path = cache_dir.join(format!("{}.tmp", spec.rec_file));
+    let gz_file = File::open(&artifact_path)
+        .map_err(|e| format!("Failed to open compressed model {}: {e}", artifact_path.display()))?;
+    let mut decoder = GzDecoder::new(gz_file);
+    let mut out_file = File::create(&tmp_path)
+        .map_err(|e| format!("Failed to create temp model file {}: {e}", tmp_path.display()))?;
+    io::copy(&mut decoder, &mut out_file)
+        .map_err(|e| format!("Failed to decompress model {}: {e}", artifact_path.display()))?;
+    out_file
+        .sync_all()
+        .map_err(|e| format!("Failed to flush extracted model {}: {e}", tmp_path.display()))?;
+    drop(out_file);
+
+    std::fs::rename(&tmp_path, &extracted_path).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp_path);
+        format!(
+            "Failed to move extracted model into {}: {e}",
+            extracted_path.display()
+        )
+    })?;
+
+    Ok(extracted_path)
+}
+
 pub fn get_status(app: Option<&AppHandle>) -> OcrStatus {
     let model_dir = find_model_dir(app);
     let mut models = Vec::with_capacity(ALL_MODELS.len());
@@ -147,13 +237,16 @@ pub fn get_status(app: Option<&AppHandle>) -> OcrStatus {
         .unwrap_or(0);
 
     for spec in ALL_MODELS {
-        let ready = model_dir
+        let artifact = model_dir
             .as_ref()
-            .map(|dir| dir.join(spec.rec_file).is_file() && dir.join(spec.dict_file).is_file())
+            .and_then(|dir| find_rec_artifact(dir, spec));
+        let dict_ready = model_dir
+            .as_ref()
+            .map(|dir| dir.join(spec.dict_file).is_file())
             .unwrap_or(false);
-        let rec_size_bytes = model_dir
-            .as_ref()
-            .and_then(|dir| std::fs::metadata(dir.join(spec.rec_file)).ok())
+        let ready = artifact.is_some() && dict_ready;
+        let rec_size_bytes = artifact
+            .and_then(|(path, _)| std::fs::metadata(path).ok())
             .map(|m| m.len())
             .unwrap_or(0);
         let loaded = engine_slot(spec).get().is_some();
@@ -204,13 +297,12 @@ fn get_or_init_engine(
         format!("Bundled OCR model directory not found. Expected {DET_MODEL_FILE} in resources/ocr.")
     })?;
 
-    let rec_path = model_dir.join(spec.rec_file);
+    let rec_path = ensure_rec_model_path(app, &model_dir, spec)?;
     let dict_path = model_dir.join(spec.dict_file);
-    if !rec_path.is_file() || !dict_path.is_file() {
+    if !dict_path.is_file() {
         return Err(format!(
-            "Missing {} model files ({}, {}) in {}.",
+            "Missing {} dictionary file ({}) in {}.",
             spec.label,
-            spec.rec_file,
             spec.dict_file,
             model_dir.display()
         ));
