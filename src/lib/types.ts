@@ -1,0 +1,189 @@
+// ============================================================
+// Environment Check
+// ============================================================
+
+export interface InstallHint {
+  label: string;
+  command: string;
+  manager: string;
+}
+
+export interface ToolStatus {
+  name: string;
+  installed: boolean;
+  version: string | null;
+  path: string | null;
+  installHints: InstallHint[];
+}
+
+export interface EnvStatus {
+  os: string;
+  arch: string;
+  adb: ToolStatus;
+  scrcpy: ToolStatus;
+  appBinDir: string;
+  ready: boolean;
+}
+
+// ============================================================
+// Device Models
+// ============================================================
+
+export interface DeviceInfo {
+  serial: string;
+  state: string;
+  transport: "usb" | "wifi" | "emulator" | string;
+  model: string | null;
+  manufacturer: string | null;
+  androidVersion: string | null;
+  sdkInt: number | null;
+  batteryLevel: number | null;
+  batteryCharging: boolean | null;
+  resolution: string | null;
+  density: number | null;
+  ipAddress: string | null;
+}
+
+export interface DisplayInfo {
+  physicalSize: string | null;
+  overrideSize: string | null;
+  physicalDensity: number | null;
+  overrideDensity: number | null;
+}
+
+export interface CommandResult {
+  success: boolean;
+  message: string;
+  stdout: string;
+  stderr: string;
+}
+
+// ============================================================
+// Wireless QR & mDNS
+// ============================================================
+
+export interface WifiQrPayload {
+  serviceName: string;
+  password: string;
+  qrString: string;
+  qrSvg: string;
+}
+
+export interface MdnsService {
+  name: string;
+  serviceType: string;
+  address: string;
+}
+
+export interface WifiPairingEvent {
+  stage: "waiting" | "pairing" | "connecting" | "connected" | "error" | string;
+  message: string;
+  address: string | null;
+}
+
+// ============================================================
+// Scrcpy
+// ============================================================
+
+export interface ScrcpyConfig {
+  serial: string;
+  maxSize: number | null;
+  maxFps: number | null;
+  videoBitRate: string | null;
+  noAudio: boolean;
+  alwaysOnTop: boolean;
+  turnScreenOff: boolean;
+  stayAwake: boolean;
+  showTouches: boolean;
+  borderless: boolean;
+  recordPath: string | null;
+  windowTitle: string | null;
+}
+
+export interface ScrcpySession {
+  serial: string;
+  pid: number;
+  args: string[];
+  startedAt: string;
+}
+
+// ============================================================
+// Apps
+// ============================================================
+
+export interface AppPackage {
+  packageName: string;
+  isSystem: boolean;
+  apkPath: string | null;
+}
+
+// ============================================================
+// Network & GPS
+// ============================================================
+
+export interface NetworkState {
+  wifiEnabled: boolean | null;
+  dataEnabled: boolean | null;
+  airplaneMode: boolean | null;
+  httpProxy: string | null;
+}
+
+export interface GpsLocation {
+  lat: number;
+  lng: number;
+  altitude: number | null;
+  method: "auto" | "emu" | "broadcast";
+}
+
+// ============================================================
+// Macro Engine
+// ============================================================
+
+export type MacroAction =
+  | { type: "tap"; x: number; y: number; delay_ms: number }
+  | {
+      type: "swipe";
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+      duration_ms: number;
+      delay_ms: number;
+    }
+  | { type: "sleep"; duration_ms: number }
+  | { type: "text"; value: string; delay_ms: number }
+  | { type: "keyevent"; keycode: number; label: string | null; delay_ms: number };
+
+export interface MacroScript {
+  id: string;
+  name: string;
+  description: string | null;
+  screenWidth: number | null;
+  screenHeight: number | null;
+  createdAt: string;
+  actions: MacroAction[];
+}
+
+export interface MacroPlaybackConfig {
+  serial: string;
+  script: MacroScript;
+  loops: number;
+  speed: number;
+}
+
+export interface MacroPlaybackEvent {
+  status: "playing" | "step" | "completed" | "stopped" | "error" | string;
+  currentLoop: number;
+  totalLoops: number;
+  currentStep: number;
+  totalSteps: number;
+  message: string;
+}
+
+export type AppPage =
+  | "setup"
+  | "devices"
+  | "control"
+  | "apps"
+  | "network-gps"
+  | "macros";

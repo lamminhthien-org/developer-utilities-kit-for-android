@@ -1,0 +1,70 @@
+pub mod adb;
+pub mod commands;
+pub mod env_check;
+pub mod macro_engine;
+pub mod models;
+pub mod scrcpy;
+
+use models::AppState;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .manage(AppState::default())
+        .invoke_handler(tauri::generate_handler![
+            // Env
+            commands::check_environment,
+            commands::resolve_binary,
+            // Devices
+            commands::list_devices,
+            commands::get_device_info,
+            commands::start_device_tracker,
+            // Wireless
+            commands::wifi_connect,
+            commands::wifi_disconnect,
+            commands::wifi_pair,
+            commands::generate_wifi_qr,
+            commands::list_mdns_services,
+            commands::start_wifi_qr_watcher,
+            commands::stop_wifi_qr_watcher,
+            // Display / Keys / Media
+            commands::get_display_info,
+            commands::set_resolution,
+            commands::set_density,
+            commands::send_keyevent,
+            commands::take_screenshot,
+            commands::record_screen_clip,
+            commands::run_shell_command,
+            // Scrcpy
+            commands::build_scrcpy_args,
+            commands::launch_scrcpy,
+            commands::stop_scrcpy,
+            commands::list_scrcpy_sessions,
+            // Apps
+            commands::list_apps,
+            commands::install_apk,
+            commands::uninstall_app,
+            commands::clear_app_data,
+            commands::force_stop_app,
+            // Network & GPS
+            commands::get_network_state,
+            commands::set_wifi_enabled,
+            commands::set_data_enabled,
+            commands::set_airplane_mode,
+            commands::set_http_proxy,
+            commands::set_mock_gps,
+            // Macro Engine
+            commands::start_macro_recording,
+            commands::stop_macro_recording,
+            commands::play_macro,
+            commands::stop_macro_playback,
+            commands::parse_getevent_sample,
+            commands::save_macro_json,
+            commands::load_macro_json,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}

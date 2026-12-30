@@ -1,0 +1,277 @@
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::sync::Arc;
+use tokio::sync::{watch, Mutex};
+
+// ============================================================
+// Environment Check Models
+// ============================================================
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolStatus {
+    pub name: String,
+    pub installed: bool,
+    pub version: Option<String>,
+    pub path: Option<String>,
+    pub install_hints: Vec<InstallHint>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallHint {
+    pub label: String,
+    pub command: String,
+    pub manager: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EnvStatus {
+    pub os: String,
+    pub arch: String,
+    pub adb: ToolStatus,
+    pub scrcpy: ToolStatus,
+    pub app_bin_dir: String,
+    pub ready: bool,
+}
+
+// ============================================================
+// Device Models
+// ============================================================
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceInfo {
+    pub serial: String,
+    pub state: String, // "device" | "unauthorized" | "offline" | ...
+    pub transport: String, // "usb" | "wifi" | "emulator"
+    pub model: Option<String>,
+    pub manufacturer: Option<String>,
+    pub android_version: Option<String>,
+    pub sdk_int: Option<i32>,
+    pub battery_level: Option<i32>,
+    pub battery_charging: Option<bool>,
+    pub resolution: Option<String>,
+    pub density: Option<i32>,
+    pub ip_address: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DisplayInfo {
+    pub physical_size: Option<String>,
+    pub override_size: Option<String>,
+    pub physical_density: Option<i32>,
+    pub override_density: Option<i32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommandResult {
+    pub success: bool,
+    pub message: String,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+// ============================================================
+// Wireless QR & mDNS Models
+// ============================================================
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WifiQrPayload {
+    pub service_name: String,
+    pub password: String,
+    pub qr_string: String,
+    pub qr_svg: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MdnsService {
+    pub name: String,
+    pub service_type: String,
+    pub address: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WifiPairingEvent {
+    pub stage: String, // "waiting" | "pairing" | "connecting" | "connected" | "error"
+    pub message: String,
+    pub address: Option<String>,
+}
+
+// ============================================================
+// Scrcpy Models
+// ============================================================
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScrcpyConfig {
+    pub serial: String,
+    pub max_size: Option<u32>,
+    pub max_fps: Option<u32>,
+    pub video_bit_rate: Option<String>, // e.g. "8M"
+    pub no_audio: bool,
+    pub always_on_top: bool,
+    pub turn_screen_off: bool,
+    pub stay_awake: bool,
+    pub show_touches: bool,
+    pub borderless: bool,
+    pub record_path: Option<String>,
+    pub window_title: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScrcpySession {
+    pub serial: String,
+    pub pid: u32,
+    pub args: Vec<String>,
+    pub started_at: String,
+}
+
+// ============================================================
+// App Manager Models
+// ============================================================
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppPackage {
+    pub package_name: String,
+    pub is_system: bool,
+    pub apk_path: Option<String>,
+}
+
+// ============================================================
+// Network & GPS Models
+// ============================================================
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NetworkState {
+    pub wifi_enabled: Option<bool>,
+    pub data_enabled: Option<bool>,
+    pub airplane_mode: Option<bool>,
+    pub http_proxy: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GpsLocation {
+    pub lat: f64,
+    pub lng: f64,
+    pub altitude: Option<f64>,
+    pub method: String, // "auto" | "emu" | "broadcast"
+}
+
+// ============================================================
+// Macro Engine Models
+// ============================================================
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum MacroAction {
+    Tap {
+        x: i32,
+        y: i32,
+        delay_ms: u64,
+    },
+    Swipe {
+        x1: i32,
+        y1: i32,
+        x2: i32,
+        y2: i32,
+        duration_ms: u64,
+        delay_ms: u64,
+    },
+    Sleep {
+        duration_ms: u64,
+    },
+    Text {
+        value: String,
+        delay_ms: u64,
+    },
+    Keyevent {
+        keycode: i32,
+        label: Option<String>,
+        delay_ms: u64,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MacroScript {
+    pub id: String,
+    pub name: String,
+    pub description: Option<String>,
+    pub screen_width: Option<i32>,
+    pub screen_height: Option<i32>,
+    pub created_at: String,
+    pub actions: Vec<MacroAction>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MacroPlaybackConfig {
+    pub serial: String,
+    pub script: MacroScript,
+    pub loops: u32,
+    pub speed: f64, // 0.5 - 2.0
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MacroPlaybackEvent {
+    pub status: String, // "playing" | "step" | "completed" | "stopped" | "error"
+    pub current_loop: u32,
+    pub total_loops: u32,
+    pub current_step: usize,
+    pub total_steps: usize,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TouchAxisBounds {
+    pub device_path: String,
+    pub max_x: i32,
+    pub max_y: i32,
+}
+
+// ============================================================
+// Shared App State
+// ============================================================
+
+pub struct ActiveRecorder {
+    pub serial: String,
+    pub stop_tx: watch::Sender<bool>,
+    pub screen_width: i32,
+    pub screen_height: i32,
+    pub raw_output: Arc<Mutex<Vec<String>>>,
+}
+
+pub struct AppState {
+    pub adb_path: Arc<Mutex<Option<String>>>,
+    pub scrcpy_path: Arc<Mutex<Option<String>>>,
+    pub scrcpy_pids: Arc<Mutex<HashMap<String, ScrcpySession>>>,
+    pub macro_recorder: Arc<Mutex<Option<ActiveRecorder>>>,
+    pub macro_stop_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
+    pub qr_stop_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
+}
+
+impl Default for AppState {
+    fn default() -> Self {
+        Self {
+            adb_path: Arc::new(Mutex::new(None)),
+            scrcpy_path: Arc::new(Mutex::new(None)),
+            scrcpy_pids: Arc::new(Mutex::new(HashMap::new())),
+            macro_recorder: Arc::new(Mutex::new(None)),
+            macro_stop_tx: Arc::new(Mutex::new(None)),
+            qr_stop_tx: Arc::new(Mutex::new(None)),
+        }
+    }
+}

@@ -1,0 +1,131 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type {
+  AppPackage,
+  CommandResult,
+  DeviceInfo,
+  DisplayInfo,
+  EnvStatus,
+  GpsLocation,
+  MacroAction,
+  MacroPlaybackConfig,
+  MacroPlaybackEvent,
+  MacroScript,
+  MdnsService,
+  NetworkState,
+  ScrcpyConfig,
+  ScrcpySession,
+  WifiPairingEvent,
+  WifiQrPayload,
+} from "./types";
+
+export const api = {
+  // Environment
+  checkEnvironment: () => invoke<EnvStatus>("check_environment"),
+  resolveBinary: (tool: string) => invoke<string | null>("resolve_binary", { tool }),
+
+  // Devices
+  listDevices: () => invoke<DeviceInfo[]>("list_devices"),
+  getDeviceInfo: (serial: string) => invoke<DeviceInfo>("get_device_info", { serial }),
+  startDeviceTracker: () => invoke<void>("start_device_tracker"),
+
+  // Wireless & QR
+  wifiConnect: (address: string) => invoke<CommandResult>("wifi_connect", { address }),
+  wifiDisconnect: (address: string) =>
+    invoke<CommandResult>("wifi_disconnect", { address }),
+  wifiPair: (address: string, code: string) =>
+    invoke<CommandResult>("wifi_pair", { address, code }),
+  generateWifiQr: () => invoke<WifiQrPayload>("generate_wifi_qr"),
+  listMdnsServices: () => invoke<MdnsService[]>("list_mdns_services"),
+  startWifiQrWatcher: (serviceName: string, password: string) =>
+    invoke<void>("start_wifi_qr_watcher", { serviceName, password }),
+  stopWifiQrWatcher: () => invoke<void>("stop_wifi_qr_watcher"),
+
+  // Display, Keys & Media
+  getDisplayInfo: (serial: string) => invoke<DisplayInfo>("get_display_info", { serial }),
+  setResolution: (serial: string, size: string) =>
+    invoke<CommandResult>("set_resolution", { serial, size }),
+  setDensity: (serial: string, density: number | null) =>
+    invoke<CommandResult>("set_density", { serial, density }),
+  sendKeyevent: (serial: string, keycode: number) =>
+    invoke<CommandResult>("send_keyevent", { serial, keycode }),
+  takeScreenshot: (serial: string, savePath?: string) =>
+    invoke<string>("take_screenshot", { serial, savePath: savePath ?? null }),
+  recordScreenClip: (serial: string, durationSecs: number, savePath?: string) =>
+    invoke<string>("record_screen_clip", {
+      serial,
+      durationSecs,
+      savePath: savePath ?? null,
+    }),
+  runShellCommand: (serial: string, command: string) =>
+    invoke<CommandResult>("run_shell_command", { serial, command }),
+
+  // Scrcpy
+  buildScrcpyArgs: (config: ScrcpyConfig) =>
+    invoke<string[]>("build_scrcpy_args", { config }),
+  launchScrcpy: (config: ScrcpyConfig) =>
+    invoke<ScrcpySession>("launch_scrcpy", { config }),
+  stopScrcpy: (serial: string) => invoke<boolean>("stop_scrcpy", { serial }),
+  listScrcpySessions: () => invoke<ScrcpySession[]>("list_scrcpy_sessions"),
+
+  // Apps
+  listApps: (serial: string, includeSystem: boolean) =>
+    invoke<AppPackage[]>("list_apps", { serial, includeSystem }),
+  installApk: (serial: string, apkPath: string) =>
+    invoke<CommandResult>("install_apk", { serial, apkPath }),
+  uninstallApp: (serial: string, packageName: string) =>
+    invoke<CommandResult>("uninstall_app", { serial, packageName }),
+  clearAppData: (serial: string, packageName: string) =>
+    invoke<CommandResult>("clear_app_data", { serial, packageName }),
+  forceStopApp: (serial: string, packageName: string) =>
+    invoke<CommandResult>("force_stop_app", { serial, packageName }),
+
+  // Network & GPS
+  getNetworkState: (serial: string) =>
+    invoke<NetworkState>("get_network_state", { serial }),
+  setWifiEnabled: (serial: string, enabled: boolean) =>
+    invoke<CommandResult>("set_wifi_enabled", { serial, enabled }),
+  setDataEnabled: (serial: string, enabled: boolean) =>
+    invoke<CommandResult>("set_data_enabled", { serial, enabled }),
+  setAirplaneMode: (serial: string, enabled: boolean) =>
+    invoke<CommandResult>("set_airplane_mode", { serial, enabled }),
+  setHttpProxy: (serial: string, proxy: string | null) =>
+    invoke<CommandResult>("set_http_proxy", { serial, proxy }),
+  setMockGps: (serial: string, location: GpsLocation) =>
+    invoke<CommandResult>("set_mock_gps", { serial, location }),
+
+  // Macro Engine
+  startMacroRecording: (serial: string) =>
+    invoke<void>("start_macro_recording", { serial }),
+  stopMacroRecording: (name?: string) =>
+    invoke<MacroScript>("stop_macro_recording", { name: name ?? null }),
+  playMacro: (config: MacroPlaybackConfig) => invoke<void>("play_macro", { config }),
+  stopMacroPlayback: () => invoke<void>("stop_macro_playback"),
+  parseGeteventSample: (
+    rawLog: string,
+    screenWidth: number,
+    screenHeight: number,
+    maxX: number,
+    maxY: number,
+  ) =>
+    invoke<MacroAction[]>("parse_getevent_sample", {
+      rawLog,
+      screenWidth,
+      screenHeight,
+      maxX,
+      maxY,
+    }),
+  saveMacroJson: (path: string, script: MacroScript) =>
+    invoke<string>("save_macro_json", { path, script }),
+  loadMacroJson: (path: string) => invoke<MacroScript>("load_macro_json", { path }),
+
+  // Events
+  onDevicesChanged: (cb: (devices: DeviceInfo[]) => void): Promise<UnlistenFn> =>
+    listen<DeviceInfo[]>("devices-changed", (e) => cb(e.payload)),
+  onWifiPairingEvent: (cb: (evt: WifiPairingEvent) => void): Promise<UnlistenFn> =>
+    listen<WifiPairingEvent>("wifi-pairing-event", (e) => cb(e.payload)),
+  onMacroPlaybackEvent: (
+    cb: (evt: MacroPlaybackEvent) => void,
+  ): Promise<UnlistenFn> =>
+    listen<MacroPlaybackEvent>("macro-playback-event", (e) => cb(e.payload)),
+};

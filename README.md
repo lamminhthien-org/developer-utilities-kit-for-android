@@ -1,0 +1,113 @@
+# DroidDeck
+
+Lightweight, cross-platform Android Debug toolkit built with **Tauri v2**, **Rust**, **React**, and **TypeScript**.
+
+## Features
+
+- **Environment Check** — Detects installed `adb` and `scrcpy` binaries and resolves custom paths automatically.
+- **Device Management** — Lists connected devices with details and streams live connection changes via `devices-changed` events.
+- **Wireless ADB & QR Pairing** — Supports manual `connect`/`disconnect`/`pair`, mDNS service discovery, and QR-code pairing with background watcher events.
+- **Display, Keys & Media** — Inspects display info, overrides resolution/density, sends hardware keyevents, captures screenshots, records screen clips, and runs shell commands.
+- **scrcpy Integration** — Builds configurable `scrcpy` CLI flags, launches/stops mirroring sessions, and tracks active sessions.
+- **APK & App Manager** — Lists user/system packages, installs APKs, uninstalls apps, clears app data, and force-stops packages.
+- **Network & Mock GPS** — Reads network state, toggles Wi-Fi/mobile data/airplane mode, configures HTTP proxy, and injects mock GPS locations (see [docs/gps-helper.md](docs/gps-helper.md)).
+- **Macro Engine** — Records `getevent` touch streams, parses raw logs into reusable actions, saves/loads JSON scripts, and plays macros back with progress events.
+
+## Architecture
+
+```text
+.
+├── .github/
+│   └── workflows/
+│       └── build.yml           # Test, typecheck, and cross-platform Tauri release workflow
+├── docs/
+│   └── gps-helper.md           # Mock GPS contract & Kotlin BroadcastReceiver helper guide
+├── src/                        # React + TypeScript + Tailwind frontend
+│   ├── index.css
+│   └── lib/
+│       ├── tauri.ts            # Typed Tauri invoke/event wrappers
+│       └── types.ts            # Shared TypeScript interfaces
+├── src-tauri/                  # Rust + Tauri v2 backend
+│   ├── capabilities/
+│   │   └── default.json
+│   ├── src/
+│   │   ├── commands.rs         # Registered Tauri IPC command handlers
+│   │   ├── lib.rs              # Plugin setup, state, and invoke_handler registration
+│   │   ├── main.rs             # Desktop entry point
+│   │   └── models.rs           # Shared Rust structs and AppState
+│   ├── Cargo.toml
+│   └── tauri.conf.json
+├── index.html
+├── package.json
+├── tailwind.config.js
+├── tsconfig.json
+└── vite.config.ts
+```
+
+> Backend submodules referenced in `src-tauri/src/lib.rs` (`adb`, `env_check`, `macro_engine`, `scrcpy`) implement the underlying CLI orchestration and parsing logic.
+
+## Prerequisites
+
+- **Node.js** 20+ and **npm**
+- **Rust** stable toolchain (via `rustup`)
+- **adb** (Android Platform Tools) available on `PATH`
+- **scrcpy** available on `PATH` (for screen mirroring sessions)
+- **Linux system libraries** (for Ubuntu/Debian builds):
+  ```bash
+  sudo apt-get install -y \
+    libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+    librsvg2-dev libssl-dev libxdo-dev patchelf build-essential
+  ```
+
+## Development & Build Commands
+
+```bash
+# Install frontend dependencies
+npm install
+
+# Run frontend dev server only (Vite)
+npm run dev
+
+# Run full desktop app in dev mode (Tauri + Vite HMR)
+npm run tauri dev
+
+# Typecheck and build frontend bundle
+npm run build
+
+# Run Rust backend unit tests
+cargo test --manifest-path src-tauri/Cargo.toml
+
+# Build production desktop installers
+npm run tauri build
+```
+
+## IPC Summary
+
+All frontend calls go through typed wrappers in [src/lib/tauri.ts](src/lib/tauri.ts) backed by commands registered in [src-tauri/src/lib.rs](src-tauri/src/lib.rs).
+
+| Domain | Commands |
+| --- | --- |
+| Environment | `check_environment`, `resolve_binary` |
+| Devices | `list_devices`, `get_device_info`, `start_device_tracker` |
+| Wireless & QR | `wifi_connect`, `wifi_disconnect`, `wifi_pair`, `generate_wifi_qr`, `list_mdns_services`, `start_wifi_qr_watcher`, `stop_wifi_qr_watcher` |
+| Display, Keys & Media | `get_display_info`, `set_resolution`, `set_density`, `send_keyevent`, `take_screenshot`, `record_screen_clip`, `run_shell_command` |
+| scrcpy | `build_scrcpy_args`, `launch_scrcpy`, `stop_scrcpy`, `list_scrcpy_sessions` |
+| Apps (APK Manager) | `list_apps`, `install_apk`, `uninstall_app`, `clear_app_data`, `force_stop_app` |
+| Network & GPS | `get_network_state`, `set_wifi_enabled`, `set_data_enabled`, `set_airplane_mode`, `set_http_proxy`, `set_mock_gps` |
+| Macro Engine | `start_macro_recording`, `stop_macro_recording`, `play_macro`, `stop_macro_playback`, `parse_getevent_sample`, `save_macro_json`, `load_macro_json` |
+
+### Events
+
+- `devices-changed` — Emits updated `DeviceInfo[]` when connected devices change.
+- `wifi-pairing-event` — Emits progress updates during wireless QR pairing.
+- `macro-playback-event` — Emits progress and completion state during macro playback.
+
+## Multi-Platform Packaging
+
+Bundling is configured in [src-tauri/tauri.conf.json](src-tauri/tauri.conf.json) with `"targets": "all"` and automated via [.github/workflows/build.yml](.github/workflows/build.yml):
+
+- **macOS (`macos-latest`)**: Produces `.app` and `.dmg` bundles.
+- **Windows (`windows-latest`)**: Produces `.msi` and NSIS `.exe` installers.
+- **Linux (`ubuntu-22.04`)**: Produces `.deb` and `.AppImage` bundles.
+
+The CI workflow runs `npm run build` and `cargo test --manifest-path src-tauri/Cargo.toml` before building release bundles via `tauri-apps/tauri-action@v0` on `v*` tag pushes or manual `workflow_dispatch`.
