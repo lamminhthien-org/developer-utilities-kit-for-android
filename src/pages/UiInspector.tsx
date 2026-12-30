@@ -20,15 +20,19 @@ import {
   Grid,
   Layers,
   Loader2,
+  MapPin,
   MousePointerClick,
+  Plus,
+  ScanText,
   Search,
   Smartphone,
   Sparkles,
+  Trash2,
   X,
 } from "lucide-react";
 import { UiCodeGeneratorModal } from "../components/UiCodeGeneratorModal";
 import { api } from "../lib/tauri";
-import type { UiNode } from "../lib/types";
+import type { InputMappingEntry, OcrTextBox, UiNode } from "../lib/types";
 import { useDevicesStore } from "../store/devices";
 import { formatError, useUiStore } from "../store/ui";
 import { useUiInspectorStore } from "../store/uiInspector";
@@ -186,11 +190,30 @@ export function UiInspectorPage() {
   const setSearch = useUiInspectorStore((s) => s.setSearch);
   const clickableOnly = useUiInspectorStore((s) => s.clickableOnly);
   const setClickableOnly = useUiInspectorStore((s) => s.setClickableOnly);
+  const inspectorMode = useUiInspectorStore((s) => s.inspectorMode);
+  const setInspectorMode = useUiInspectorStore((s) => s.setInspectorMode);
+  const ocrResult = useUiInspectorStore((s) => s.ocrResult);
+  const setOcrResult = useUiInspectorStore((s) => s.setOcrResult);
+  const selectedOcrId = useUiInspectorStore((s) => s.selectedOcrId);
+  const setSelectedOcrId = useUiInspectorStore((s) => s.setSelectedOcrId);
+  const ocrSearch = useUiInspectorStore((s) => s.ocrSearch);
+  const setOcrSearch = useUiInspectorStore((s) => s.setOcrSearch);
+  const pickPointMode = useUiInspectorStore((s) => s.pickPointMode);
+  const setPickPointMode = useUiInspectorStore((s) => s.setPickPointMode);
+  const inputMappings = useUiInspectorStore((s) => s.inputMappings);
+  const addInputMapping = useUiInspectorStore((s) => s.addInputMapping);
+  const updateInputMappingLabel = useUiInspectorStore(
+    (s) => s.updateInputMappingLabel,
+  );
+  const removeInputMapping = useUiInspectorStore((s) => s.removeInputMapping);
+  const clearInputMappings = useUiInspectorStore((s) => s.clearInputMappings);
 
   const [capturing, setCapturing] = useState(false);
+  const [scanningOcr, setScanningOcr] = useState(false);
   const [tapping, setTapping] = useState(false);
   const [updatingFlags, setUpdatingFlags] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [hoveredOcrId, setHoveredOcrId] = useState<string | null>(null);
   const [generatorOpen, setGeneratorOpen] = useState(false);
 
   const treeItemRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -462,16 +485,17 @@ export function UiInspectorPage() {
     [selectedNode, byId, parentMap],
   );
 
-  const handleTapCenter = async () => {
-    if (!activeSerial || !selectedNode?.bounds) return;
+  const handleTapCoords = async (x: number, y: number, label?: string) => {
+    if (!activeSerial) return;
     setTapping(true);
     try {
-      const { centerX, centerY } = selectedNode.bounds;
-      const res = await api.tapPoint(activeSerial, centerX, centerY);
+      const res = await api.tapPoint(activeSerial, x, y);
       if (res.success) {
         addToast({
           kind: "success",
-          title: `Tapped (${centerX}, ${centerY})`,
+          title: label
+            ? `Tapped ${label} (${x}, ${y})`
+            : `Tapped (${x}, ${y})`,
         });
       } else {
         addToast({
@@ -491,6 +515,125 @@ export function UiInspectorPage() {
     }
   };
 
+  const handleTapCenter = async () => {
+    if (!selectedNode?.bounds) return;
+    await handleTapCoords(
+      selectedNode.bounds.centerX,
+      selectedNode.bounds.centerY,
+    );
+  };
+
+  const handleRunOcr = useCallback(async () => {
+    if (!snapshot?.screenDataUrl) {
+      addToast({
+        kind: "warning",
+        title: "No screenshot",
+        message: "Capture a screen first before running OCR.",
+      });
+      return;
+    }
+
+    setScanningOcr(true);
+    setInspectorMode("ocr");
+    try {
+      const result = await api.runOcrOnSnapshot(snapshot.screenDataUrl);
+      setOcrResult(result);
+      setHoveredOcrId(null);
+      addToast({
+        kind: "success",
+        title: `OCR detected ${result.boxes.length} text region${result.boxes.length === 1 ? "" : "s"}`,
+        message: `${result.modelName} · ${result.elapsedMs} ms`,
+      });
+    } catch (err) {
+      addToast({
+        kind: "error",
+        title: "OCR scan failed",
+        message: formatError(err),
+      });
+    } finally {
+      setScanningOcr(false);
+    }
+  }, [snapshot?.screenDataUrl, addToast, setInspectorMode, setOcrResult]);
+
+  const handleAddOcrMapping = (box: OcrTextBox) => {
+    if (!snapshot) return;
+    const entry: InputMappingEntry = {
+      id: `map-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      label: box.text,
+      source: "ocr",
+      x: box.centerX,
+      y: box.centerY,
+      normX: Number(box.normX.toFixed(4)),
+      normY: Number(box.normY.toFixed(4)),
+      screenWidth: snapshot.screenWidth,
+      screenHeight: snapshot.screenHeight,
+      confidence: Number(box.confidence.toFixed(3)),
+    };
+    addInputMapping(entry);
+    addToast({
+      kind: "success",
+      title: `Added "${box.text}"`,
+      message: `(${box.centerX}, ${box.centerY})`,
+    });
+  };
+
+  const handleExportMappingsJson = () => {
+    if (inputMappings.length === 0) return;
+    try {
+      const payload = JSON.stringify(inputMappings, null, 2);
+      const blob = new Blob([payload], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+      a.href = url;
+      a.download = `input-mappings-${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      addToast({ kind: "success", title: "Input mappings exported" });
+    } catch (err) {
+      addToast({
+        kind: "error",
+        title: "Export failed",
+        message: formatError(err),
+      });
+    }
+  };
+
+  const filteredOcrBoxes = useMemo(() => {
+    const boxes = ocrResult?.boxes ?? [];
+    const q = ocrSearch.trim().toLowerCase();
+    if (!q) return boxes;
+    return boxes.filter((b) => b.text.toLowerCase().includes(q));
+  }, [ocrResult?.boxes, ocrSearch]);
+
+  const selectedOcrBox = useMemo(
+    () => (ocrResult?.boxes ?? []).find((b) => b.id === selectedOcrId) ?? null,
+    [ocrResult?.boxes, selectedOcrId],
+  );
+
+  const hoveredOcrBox = useMemo(
+    () => (ocrResult?.boxes ?? []).find((b) => b.id === hoveredOcrId) ?? null,
+    [ocrResult?.boxes, hoveredOcrId],
+  );
+
+  const findSmallestOcrBoxAtPoint = (x: number, y: number): OcrTextBox | null => {
+    const boxes = ocrResult?.boxes ?? [];
+    let best: OcrTextBox | null = null;
+    let bestArea = Number.POSITIVE_INFINITY;
+    for (const box of boxes) {
+      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) {
+        const area = box.width * box.height;
+        if (area < bestArea) {
+          best = box;
+          bestArea = area;
+        }
+      }
+    }
+    return best;
+  };
+
   const getDeviceCoordsFromEvent = (
     e: ReactMouseEvent<SVGSVGElement>,
   ): { x: number; y: number } | null => {
@@ -506,13 +649,52 @@ export function UiInspectorPage() {
   const handleCanvasMouseMove = (e: ReactMouseEvent<SVGSVGElement>) => {
     const pt = getDeviceCoordsFromEvent(e);
     if (!pt) return;
-    const hit = findSmallestNodeAtPoint(flatNodes, pt.x, pt.y);
-    setHoveredId(hit?.id ?? null);
+    if (inspectorMode === "ocr") {
+      setHoveredId(null);
+      const hit = findSmallestOcrBoxAtPoint(pt.x, pt.y);
+      setHoveredOcrId(hit?.id ?? null);
+    } else {
+      setHoveredOcrId(null);
+      const hit = findSmallestNodeAtPoint(flatNodes, pt.x, pt.y);
+      setHoveredId(hit?.id ?? null);
+    }
   };
 
   const handleCanvasClick = (e: ReactMouseEvent<SVGSVGElement>) => {
     const pt = getDeviceCoordsFromEvent(e);
-    if (!pt) return;
+    if (!pt || !snapshot) return;
+
+    if (inspectorMode === "ocr" && pickPointMode) {
+      const x = Math.round(pt.x);
+      const y = Math.round(pt.y);
+      const entry: InputMappingEntry = {
+        id: `map-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        label: `Point ${inputMappings.length + 1}`,
+        source: "manual",
+        x,
+        y,
+        normX: Number((x / snapshot.screenWidth).toFixed(4)),
+        normY: Number((y / snapshot.screenHeight).toFixed(4)),
+        screenWidth: snapshot.screenWidth,
+        screenHeight: snapshot.screenHeight,
+      };
+      addInputMapping(entry);
+      addToast({
+        kind: "success",
+        title: `Pinned ${entry.label}`,
+        message: `(${x}, ${y})`,
+      });
+      return;
+    }
+
+    if (inspectorMode === "ocr") {
+      const hit = findSmallestOcrBoxAtPoint(pt.x, pt.y);
+      if (hit) {
+        setSelectedOcrId(hit.id);
+      }
+      return;
+    }
+
     const hit = findSmallestNodeAtPoint(flatNodes, pt.x, pt.y);
     if (hit) {
       selectNode(hit.id, true);
@@ -571,6 +753,21 @@ export function UiInspectorPage() {
               <Camera className="h-3.5 w-3.5" />
             )}
             Capture UI
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleRunOcr()}
+            disabled={scanningOcr || !snapshot}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm hover:bg-amber-500 disabled:opacity-45"
+            title="Detect text bounding boxes on the screenshot using bundled PaddleOCR / RapidOCR (ONNX)"
+          >
+            {scanningOcr ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <ScanText className="h-3.5 w-3.5" />
+            )}
+            {scanningOcr ? "Scanning…" : "Detect Text (OCR)"}
           </button>
 
           <button
@@ -720,8 +917,9 @@ export function UiInspectorPage() {
                     onClick={handleCanvasClick}
                     className="absolute inset-0 h-full w-full cursor-crosshair"
                   >
-                    {/* Subtle outlines for all nodes */}
-                    {showOverlayBoxes &&
+                    {/* Subtle outlines for all nodes (Hierarchy mode) */}
+                    {inspectorMode === "hierarchy" &&
+                      showOverlayBoxes &&
                       flatNodes.map(({ node }) => {
                         const b = node.bounds;
                         if (!b || b.width <= 0 || b.height <= 0) return null;
@@ -750,21 +948,23 @@ export function UiInspectorPage() {
                       })}
 
                     {/* Hovered node highlight */}
-                    {hoveredNode?.bounds && hoveredNode.id !== selectedId && (
-                      <rect
-                        x={hoveredNode.bounds.left}
-                        y={hoveredNode.bounds.top}
-                        width={hoveredNode.bounds.width}
-                        height={hoveredNode.bounds.height}
-                        fill="rgba(14, 165, 233, 0.16)"
-                        stroke="#0ea5e9"
-                        strokeWidth={Math.max(2, snapshot.screenWidth / 320)}
-                        strokeDasharray="8 5"
-                      />
-                    )}
+                    {inspectorMode === "hierarchy" &&
+                      hoveredNode?.bounds &&
+                      hoveredNode.id !== selectedId && (
+                        <rect
+                          x={hoveredNode.bounds.left}
+                          y={hoveredNode.bounds.top}
+                          width={hoveredNode.bounds.width}
+                          height={hoveredNode.bounds.height}
+                          fill="rgba(14, 165, 233, 0.16)"
+                          stroke="#0ea5e9"
+                          strokeWidth={Math.max(2, snapshot.screenWidth / 320)}
+                          strokeDasharray="8 5"
+                        />
+                      )}
 
                     {/* Selected node highlight */}
-                    {selectedNode?.bounds && (
+                    {inspectorMode === "hierarchy" && selectedNode?.bounds && (
                       <g>
                         <rect
                           x={selectedNode.bounds.left}
@@ -785,12 +985,87 @@ export function UiInspectorPage() {
                         />
                       </g>
                     )}
+
+                    {/* OCR text boxes overlay */}
+                    {inspectorMode === "ocr" &&
+                      showOverlayBoxes &&
+                      (ocrResult?.boxes ?? []).map((box) => {
+                        const isSel = box.id === selectedOcrId;
+                        const isHov = box.id === hoveredOcrId;
+                        return (
+                          <g key={box.id}>
+                            <rect
+                              x={box.left}
+                              y={box.top}
+                              width={box.width}
+                              height={box.height}
+                              fill={
+                                isSel
+                                  ? "rgba(245, 158, 11, 0.28)"
+                                  : isHov
+                                    ? "rgba(14, 165, 233, 0.22)"
+                                    : "rgba(245, 158, 11, 0.08)"
+                              }
+                              stroke={
+                                isSel
+                                  ? "#f59e0b"
+                                  : isHov
+                                    ? "#0ea5e9"
+                                    : "rgba(245, 158, 11, 0.7)"
+                              }
+                              strokeWidth={Math.max(
+                                isSel ? 3 : 2,
+                                snapshot.screenWidth / (isSel ? 260 : 520),
+                              )}
+                            />
+                            {isSel && (
+                              <circle
+                                cx={box.centerX}
+                                cy={box.centerY}
+                                r={Math.max(6, snapshot.screenWidth / 120)}
+                                fill="#f59e0b"
+                                stroke="#ffffff"
+                                strokeWidth={Math.max(
+                                  2,
+                                  snapshot.screenWidth / 380,
+                                )}
+                              />
+                            )}
+                          </g>
+                        );
+                      })}
+
+                    {/* Saved Input Mapping Pins */}
+                    {inspectorMode === "ocr" &&
+                      inputMappings.map((m, idx) => (
+                        <g key={m.id}>
+                          <circle
+                            cx={m.x}
+                            cy={m.y}
+                            r={Math.max(12, snapshot.screenWidth / 65)}
+                            fill="rgba(168, 85, 247, 0.85)"
+                            stroke="#ffffff"
+                            strokeWidth={Math.max(2, snapshot.screenWidth / 380)}
+                          />
+                          <text
+                            x={m.x}
+                            y={m.y}
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            fill="#ffffff"
+                            fontWeight="bold"
+                            fontSize={Math.max(12, snapshot.screenWidth / 65)}
+                          >
+                            {idx + 1}
+                          </text>
+                        </g>
+                      ))}
                   </svg>
                 )}
               </div>
 
               {/* Hover status pill */}
-              {hoveredNode && (
+              {inspectorMode === "hierarchy" && hoveredNode && (
                 <div className="pointer-events-none absolute bottom-2 left-2 right-2 truncate rounded-md bg-zinc-900/90 px-2 py-1 font-mono text-[10px] text-zinc-100 shadow">
                   <span className="text-sky-400">
                     {shortClassName(hoveredNode.className)}
@@ -812,11 +1087,66 @@ export function UiInspectorPage() {
                   )}
                 </div>
               )}
+              {inspectorMode === "ocr" && hoveredOcrBox && (
+                <div className="pointer-events-none absolute bottom-2 left-2 right-2 truncate rounded-md bg-zinc-900/90 px-2 py-1 font-mono text-[10px] text-zinc-100 shadow">
+                  <span className="text-amber-400">
+                    &ldquo;{hoveredOcrBox.text}&rdquo;
+                  </span>
+                  <span className="ml-1.5 text-zinc-300">
+                    ({hoveredOcrBox.centerX}, {hoveredOcrBox.centerY})
+                  </span>
+                  <span className="ml-1.5 text-emerald-400">
+                    {Math.round(hoveredOcrBox.confidence * 100)}%
+                  </span>
+                </div>
+              )}
+              {inspectorMode === "ocr" && pickPointMode && !hoveredOcrBox && (
+                <div className="pointer-events-none absolute bottom-2 left-2 right-2 truncate rounded-md bg-purple-700/90 px-2 py-1 text-center text-[10px] font-medium text-white shadow">
+                  Click anywhere on the screenshot to pin an (x, y) input mapping
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Column 2: Searchable View Hierarchy Tree */}
+          {/* Column 2: Searchable View Hierarchy Tree OR OCR Text List */}
           <div className="flex min-h-[320px] min-w-0 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white lg:col-span-4 lg:min-h-0 dark:border-zinc-800 dark:bg-zinc-900/60">
+            <div className="flex items-center gap-1 border-b border-zinc-200 bg-zinc-50/70 p-1.5 dark:border-zinc-800 dark:bg-zinc-950/40">
+              <button
+                type="button"
+                onClick={() => {
+                  setInspectorMode("hierarchy");
+                  setPickPointMode(false);
+                }}
+                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-medium transition-colors ${
+                  inspectorMode === "hierarchy"
+                    ? "bg-white text-zinc-900 shadow-sm ring-1 ring-zinc-200 dark:bg-zinc-800 dark:text-zinc-100 dark:ring-zinc-700"
+                    : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                }`}
+              >
+                <FolderTree className="h-3.5 w-3.5" />
+                Hierarchy
+              </button>
+              <button
+                type="button"
+                onClick={() => setInspectorMode("ocr")}
+                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-medium transition-colors ${
+                  inspectorMode === "ocr"
+                    ? "bg-white text-amber-700 shadow-sm ring-1 ring-amber-500/30 dark:bg-zinc-800 dark:text-amber-400 dark:ring-amber-500/40"
+                    : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                }`}
+              >
+                <ScanText className="h-3.5 w-3.5" />
+                OCR & Map
+                {inputMappings.length > 0 && (
+                  <span className="rounded-full bg-purple-500/15 px-1.5 text-[10px] font-semibold text-purple-700 dark:text-purple-400">
+                    {inputMappings.length}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {inspectorMode === "hierarchy" ? (
+              <>
             <div className="space-y-2 border-b border-zinc-200 p-2.5 dark:border-zinc-800">
               <div className="flex items-center justify-between text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                 <span className="flex items-center gap-1.5">
@@ -978,10 +1308,266 @@ export function UiInspectorPage() {
                 })
               )}
             </div>
+              </>
+            ) : (
+              <>
+                <div className="space-y-2 border-b border-zinc-200 p-2.5 dark:border-zinc-800">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-medium text-zinc-500 dark:text-zinc-400">
+                      {ocrResult
+                        ? `${ocrResult.boxes.length} texts · ${ocrResult.elapsedMs} ms`
+                        : "PaddleOCR / RapidOCR (ONNX)"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPickPointMode((v) => !v)}
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                        pickPointMode
+                          ? "border-purple-500 bg-purple-600 text-white"
+                          : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                      }`}
+                    >
+                      <MapPin className="h-3 w-3" />
+                      {pickPointMode ? "Picking…" : "Pick Point"}
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+                    <input
+                      type="text"
+                      value={ocrSearch}
+                      onChange={(e) => setOcrSearch(e.target.value)}
+                      placeholder="Filter detected text…"
+                      className="w-full rounded-lg border border-zinc-200 bg-zinc-50 py-1 pl-7 pr-6 text-xs text-zinc-900 outline-none focus:border-amber-500 focus:bg-white dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                    />
+                  </div>
+                </div>
+                <div className="flex-1 space-y-1 overflow-auto p-1.5">
+                  {!ocrResult ? (
+                    <div className="flex h-full min-h-[160px] flex-col items-center justify-center gap-2 p-4 text-center text-xs text-zinc-400">
+                      <ScanText className="h-6 w-6 opacity-50" />
+                      <p>
+                        Click <strong className="text-zinc-600 dark:text-zinc-300">Detect Text (OCR)</strong> to scan game UI text, or use <strong className="text-zinc-600 dark:text-zinc-300">Pick Point</strong> to pin icons manually.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void handleRunOcr()}
+                        disabled={scanningOcr}
+                        className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-500 disabled:opacity-50"
+                      >
+                        {scanningOcr ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <ScanText className="h-3.5 w-3.5" />
+                        )}
+                        Run OCR Scan
+                      </button>
+                    </div>
+                  ) : filteredOcrBoxes.length === 0 ? (
+                    <div className="p-4 text-center text-xs text-zinc-400">
+                      No OCR text matches your filter.
+                    </div>
+                  ) : (
+                    filteredOcrBoxes.map((box) => {
+                      const isSel = box.id === selectedOcrId;
+                      return (
+                        <div
+                          key={box.id}
+                          onClick={() => setSelectedOcrId(box.id)}
+                          onMouseEnter={() => setHoveredOcrId(box.id)}
+                          onMouseLeave={() => setHoveredOcrId(null)}
+                          className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs transition-colors ${
+                            isSel
+                              ? "bg-amber-500/15 ring-1 ring-amber-500/35 dark:bg-amber-500/20"
+                              : "hover:bg-zinc-100 dark:hover:bg-zinc-800/60"
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate font-medium text-zinc-900 dark:text-zinc-100">
+                              {box.text}
+                            </div>
+                            <div className="font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
+                              ({box.centerX}, {box.centerY}) ·{" "}
+                              {Math.round(box.confidence * 100)}%
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleAddOcrMapping(box);
+                            }}
+                            className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-purple-500/30 bg-purple-500/10 px-1.5 py-1 text-[10px] font-medium text-purple-700 hover:bg-purple-500/20 dark:text-purple-400"
+                            title="Add to Input Map"
+                          >
+                            <Plus className="h-3 w-3" />
+                            Map
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </>
+            )}
           </div>
 
-          {/* Column 3: Node Details Inspector */}
+          {/* Column 3: Node Details Inspector OR Input Mapping List */}
           <div className="flex min-h-[320px] min-w-0 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white lg:col-span-4 lg:min-h-0 dark:border-zinc-800 dark:bg-zinc-900/60">
+            {inspectorMode === "ocr" ? (
+              <>
+                <div className="flex items-center justify-between border-b border-zinc-200 px-3 py-2 text-[11px] font-medium text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+                  <span className="flex items-center gap-1.5">
+                    <MapPin className="h-3.5 w-3.5 text-purple-500" />
+                    Input Mapping ({inputMappings.length})
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleCopy(
+                          "JSON",
+                          JSON.stringify(inputMappings, null, 2),
+                        )
+                      }
+                      disabled={inputMappings.length === 0}
+                      className="rounded px-1.5 py-0.5 text-[10px] hover:bg-zinc-100 hover:text-zinc-800 disabled:opacity-40 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                    >
+                      Copy JSON
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportMappingsJson}
+                      disabled={inputMappings.length === 0}
+                      className="rounded px-1.5 py-0.5 text-[10px] hover:bg-zinc-100 hover:text-zinc-800 disabled:opacity-40 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                    >
+                      Export
+                    </button>
+                    <button
+                      type="button"
+                      onClick={clearInputMappings}
+                      disabled={inputMappings.length === 0}
+                      className="rounded px-1.5 py-0.5 text-[10px] text-rose-500 hover:bg-rose-50 disabled:opacity-40 dark:hover:bg-rose-950/40"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex-1 space-y-2.5 overflow-auto p-3 text-xs">
+                  {selectedOcrBox && (
+                    <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold text-zinc-900 dark:text-zinc-100">
+                            &ldquo;{selectedOcrBox.text}&rdquo;
+                          </div>
+                          <div className="mt-0.5 font-mono text-[10px] text-zinc-500">
+                            ({selectedOcrBox.centerX}, {selectedOcrBox.centerY}) ·
+                            norm ({selectedOcrBox.normX.toFixed(3)},{" "}
+                            {selectedOcrBox.normY.toFixed(3)}) ·{" "}
+                            {Math.round(selectedOcrBox.confidence * 100)}%
+                          </div>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleAddOcrMapping(selectedOcrBox)}
+                          className="inline-flex items-center justify-center gap-1 rounded-md bg-purple-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-purple-500"
+                        >
+                          <Plus className="h-3 w-3" />
+                          Add to Map
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleTapCoords(
+                              selectedOcrBox.centerX,
+                              selectedOcrBox.centerY,
+                              selectedOcrBox.text,
+                            )
+                          }
+                          disabled={!activeSerial || tapping}
+                          className="inline-flex items-center justify-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-emerald-500 disabled:opacity-40"
+                        >
+                          <Crosshair className="h-3 w-3" />
+                          Tap Center
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {inputMappings.length === 0 ? (
+                    <div className="flex h-40 flex-col items-center justify-center rounded-lg border border-dashed border-zinc-300 p-4 text-center text-xs text-zinc-400 dark:border-zinc-700">
+                      Add detected OCR items or click <strong className="mx-1">Pick Point</strong> on the screen to build your touch input mapping list.
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {inputMappings.map((m, idx) => (
+                        <div
+                          key={m.id}
+                          className="space-y-1.5 rounded-lg border border-zinc-200 bg-zinc-50/70 p-2 dark:border-zinc-800 dark:bg-zinc-950/60"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-purple-600 text-[10px] font-bold text-white">
+                              {idx + 1}
+                            </span>
+                            <input
+                              type="text"
+                              value={m.label}
+                              onChange={(e) =>
+                                updateInputMappingLabel(m.id, e.target.value)
+                              }
+                              className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-xs font-medium text-zinc-900 outline-none focus:border-purple-500 focus:bg-white dark:text-zinc-100 dark:focus:bg-zinc-900"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => removeInputMapping(m.id)}
+                              className="rounded p-1 text-zinc-400 hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-950/40"
+                              title="Remove mapping"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 pl-6">
+                            <span className="font-mono text-[10px] text-zinc-500">
+                              ({m.x}, {m.y}) · ({m.normX}, {m.normY})
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleCopy(
+                                    "adb tap",
+                                    `adb shell input tap ${m.x} ${m.y}`,
+                                  )
+                                }
+                                className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                              >
+                                adb
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleTapCoords(m.x, m.y, m.label)
+                                }
+                                disabled={!activeSerial || tapping}
+                                className="inline-flex items-center gap-0.5 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-medium text-white hover:bg-emerald-500 disabled:opacity-40"
+                              >
+                                <Crosshair className="h-2.5 w-2.5" />
+                                Tap
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
             <div className="flex items-center justify-between border-b border-zinc-200 px-3 py-2 text-[11px] font-medium text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
               <span>Node Details</span>
               {selectedNode && (
@@ -1141,6 +1727,8 @@ export function UiInspectorPage() {
                   </div>
                 </div>
               </div>
+            )}
+              </>
             )}
           </div>
         </div>

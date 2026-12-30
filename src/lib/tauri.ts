@@ -36,6 +36,8 @@ import type {
   NetworkDropEvent,
   NetworkState,
   NetworkThrottleStatus,
+  OcrDetectionResult,
+  OcrStatus,
   PerfRenderFlags,
   ProxyCaptureEntry,
   ProxyStatus,
@@ -461,6 +463,11 @@ export const api = {
     invoke<CommandResult>("set_font_scale", { serial, scale }),
   setDevToggle: (serial: string, key: string, enabled: boolean) =>
     invoke<CommandResult>("set_dev_toggle", { serial, key, enabled }),
+
+  // Bundled PaddleOCR / RapidOCR (ONNX)
+  getOcrStatus: () => invoke<OcrStatus>("get_ocr_status"),
+  runOcrOnSnapshot: (imageDataUrl: string) =>
+    invoke<OcrDetectionResult>("run_ocr_on_snapshot", { imageDataUrl }),
 
   // Events
   onDevicesChanged: (cb: (devices: DeviceInfo[]) => void): Promise<UnlistenFn> =>

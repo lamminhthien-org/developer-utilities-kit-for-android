@@ -1283,3 +1283,22 @@ pub async fn set_dev_toggle(
     let adb_bin = adb::client::get_adb_path(&state).await?;
     adb::power_dev::set_dev_toggle(&adb_bin, &serial, &key, enabled).await
 }
+
+// ============================================================
+// Bundled PaddleOCR / RapidOCR (ONNX)
+// ============================================================
+
+#[tauri::command]
+pub async fn get_ocr_status(app: tauri::AppHandle) -> Result<crate::ocr::OcrStatus, String> {
+    Ok(crate::ocr::get_status(Some(&app)))
+}
+
+#[tauri::command]
+pub async fn run_ocr_on_snapshot(
+    app: tauri::AppHandle,
+    image_data_url: String,
+) -> Result<crate::ocr::OcrDetectionResult, String> {
+    tokio::task::spawn_blocking(move || crate::ocr::run_ocr_on_data_url(Some(&app), &image_data_url))
+        .await
+        .map_err(|e| format!("OCR task failed: {e}"))?
+}

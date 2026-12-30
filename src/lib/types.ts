@@ -545,6 +545,53 @@ export interface UiDebugFlags {
   overdraw: "false" | "show" | "show_deuteranomaly" | string;
 }
 
+export interface OcrTextBox {
+  id: string;
+  text: string;
+  confidence: number;
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  width: number;
+  height: number;
+  centerX: number;
+  centerY: number;
+  normX: number;
+  normY: number;
+}
+
+export interface OcrDetectionResult {
+  boxes: OcrTextBox[];
+  width: number;
+  height: number;
+  elapsedMs: number;
+  modelName: string;
+}
+
+export interface OcrStatus {
+  ready: boolean;
+  loaded: boolean;
+  modelName: string;
+  modelDir: string | null;
+  detSizeBytes: number;
+  recSizeBytes: number;
+  message: string;
+}
+
+export interface InputMappingEntry {
+  id: string;
+  label: string;
+  source: "ocr" | "manual";
+  x: number;
+  y: number;
+  normX: number;
+  normY: number;
+  screenWidth: number;
+  screenHeight: number;
+  confidence?: number;
+}
+
 // ============================================================
 // App Permissions & AppOps
 // ============================================================
