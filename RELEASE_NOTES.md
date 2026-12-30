@@ -1,5 +1,37 @@
 # Release Notes — DroidDeck
 
+## Built-in Network Capture Proxy & Live YouTube E2E Test
+
+**Date:** 2026-12-30
+
+### Highlights
+
+- **Built-in HTTP/HTTPS Forward Proxy (`src-tauri/src/proxy/mod.rs`)**:
+  - Pure Rust + `tokio` proxy server (zero new crate dependencies or external binaries required), listening on `0.0.0.0:<port>` with automatic host LAN IP detection.
+  - Captures **plain HTTP** requests in full (method, URL, status code, headers, timing, bytes sent/received, and up to 64 KB UTF-8 body previews).
+  - Relays **HTTPS `CONNECT` tunnels** bidirectionally and records connection metadata (host, port, status, duration, and bytes sent/received) while keeping encrypted traffic untouched.
+  - Buffers up to 1,000 recent entries in memory and streams live updates to the UI via `proxy-entry-event`.
+  - Added headless entry point `start_proxy_server_headless` so live integration tests can exercise the real proxy server without a Tauri `AppHandle`.
+- **Net Capture UI (`src/pages/NetworkCapture.tsx`)**:
+  - New **Net Capture** tab in the sidebar with configurable port, Start/Stop controls, and detected LAN IP display.
+  - One-click **Set Proxy** (auto-targets `10.0.2.2:<port>` on emulators or `<LAN-IP>:<port>` on physical Wi-Fi devices), **USB Reverse** (`adb reverse` + `127.0.0.1:<port>`), and **Clear Proxy** controls.
+  - Real-time filtering (search, `HTTP`/`HTTPS`, `GET`/`POST`/`CONNECT`/`2xx`/`4xx/5xx`), JSON export, clear button, and a split inspector (**Overview**, **Request**, **Response**).
+  - Collapsible **HTTPS Note** explaining Android 7+ CA trust, certificate pinning, and QUIC/HTTP3 limits, with a one-click copy button for a debug-only `network_security_config.xml` snippet.
+- **IPC & Frontend Integration**:
+  - Added `ProxyStatus` and `ProxyCaptureEntry` models (`src-tauri/src/models.rs`, `src/lib/types.ts`).
+  - Registered `get_proxy_status`, `start_proxy_server`, `stop_proxy_server`, `get_proxy_entries`, and `clear_proxy_entries` in `src-tauri/src/commands.rs`, `src-tauri/src/lib.rs`, and `src/lib/tauri.ts`.
+
+### Verification
+
+- **Frontend build**: `npm run build` (`tsc && vite build`) passed.
+- **Rust unit tests**: `cargo test --manifest-path src-tauri/Cargo.toml` — **43 passed, 0 failed** (including 5 new `proxy::tests::*` tests).
+- **Live E2E test (`src-tauri/tests/e2e_proxy_youtube.rs`)**: Tested on `emulator-5554` (Android 17) with YouTube (`com.google.android.youtube`) routed via `10.0.2.2:18888`.
+  - Captured **19 HTTPS `CONNECT` entries** (all `200`, `0` errors), including `youtubei.googleapis.com:443`, `i.ytimg.com:443`, `yt3.ggpht.com:443`, `www.youtube.com:443`, `ad.doubleclick.net:443`, `redirector.googlevideo.com:443`, `rr1/rr2/rr3/rr4---sn-8qj-*.googlevideo.com:443`, `suggestqueries.google.com:443`, and `www.google.com:443`.
+  - Verified cleanup resets device `http_proxy` back to `None` (`:0`).
+- **Screenshots**: Added `docs/screenshots/ui_14_net_capture.png` and `docs/screenshots/net_capture_youtube_emulator.png`.
+
+---
+
 ## Log Level Readability, Searchable App Selector & Cross-Platform Bundle Script
 
 **Date:** 2026-12-30

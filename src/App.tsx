@@ -9,6 +9,7 @@ import { ControlPage } from "./pages/Control";
 import { DevicesPage } from "./pages/Devices";
 import { MacrosPage } from "./pages/Macros";
 import { MonitorPage } from "./pages/Monitor";
+import { NetworkCapturePage } from "./pages/NetworkCapture";
 import { NetworkGpsPage } from "./pages/NetworkGps";
 import { RnDebugPage } from "./pages/RnDebug";
 import { ScreenSimPage } from "./pages/ScreenSim";
@@ -188,6 +189,8 @@ export function App() {
         return <ShellLogsPage />;
       case "network-gps":
         return <NetworkGpsPage />;
+      case "network-capture":
+        return <NetworkCapturePage />;
       case "rn-debug":
         return <RnDebugPage />;
       case "macros":

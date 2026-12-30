@@ -606,3 +606,53 @@ pub async fn open_external_shell(
     let adb_bin = adb::client::get_adb_path(&state).await?;
     adb::logcat::open_external_shell(&adb_bin, &serial)
 }
+
+// ============================================================
+// Built-in Network Capture Proxy Commands
+// ============================================================
+
+#[tauri::command]
+pub async fn get_proxy_status(
+    state: State<'_, AppState>,
+) -> Result<crate::models::ProxyStatus, String> {
+    Ok(crate::proxy::get_proxy_status(
+        state.proxy_runtime.clone(),
+        state.proxy_entries.clone(),
+    )
+    .await)
+}
+
+#[tauri::command]
+pub async fn start_proxy_server(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    port: u16,
+) -> Result<crate::models::ProxyStatus, String> {
+    crate::proxy::start_proxy_server(
+        app,
+        state.proxy_runtime.clone(),
+        state.proxy_entries.clone(),
+        port,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn stop_proxy_server(state: State<'_, AppState>) -> Result<(), String> {
+    crate::proxy::stop_proxy_server(state.proxy_runtime.clone()).await
+}
+
+#[tauri::command]
+pub async fn get_proxy_entries(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::models::ProxyCaptureEntry>, String> {
+    let guard = state.proxy_entries.lock().await;
+    Ok(guard.iter().cloned().collect())
+}
+
+#[tauri::command]
+pub async fn clear_proxy_entries(state: State<'_, AppState>) -> Result<(), String> {
+    let mut guard = state.proxy_entries.lock().await;
+    guard.clear();
+    Ok(())
+}

@@ -3,6 +3,7 @@ pub mod commands;
 pub mod env_check;
 pub mod macro_engine;
 pub mod models;
+pub mod proxy;
 pub mod scrcpy;
 
 use models::AppState;
@@ -92,6 +93,12 @@ pub fn run() {
             commands::stop_logcat_stream,
             commands::get_crash_logs,
             commands::open_external_shell,
+            // Built-in Network Capture Proxy
+            commands::get_proxy_status,
+            commands::start_proxy_server,
+            commands::stop_proxy_server,
+            commands::get_proxy_entries,
+            commands::clear_proxy_entries,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

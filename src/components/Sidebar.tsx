@@ -6,6 +6,7 @@ import {
   Globe,
   Moon,
   Package,
+  Radio,
   ScrollText,
   Smartphone,
   Sun,
@@ -33,6 +34,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: "monitor", label: "Monitor", icon: Activity },
   { id: "shell-logs", label: "Shell & Logs", icon: ScrollText },
   { id: "network-gps", label: "Network & GPS", icon: Globe },
+  { id: "network-capture", label: "Net Capture", icon: Radio },
   { id: "rn-debug", label: "RN Debug", icon: Terminal },
   { id: "macros", label: "Macros", icon: Workflow },
 ];

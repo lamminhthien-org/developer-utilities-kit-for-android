@@ -316,6 +316,38 @@ export interface LogcatConfig {
   crashesOnly: boolean;
 }
 
+export interface ProxyStatus {
+  running: boolean;
+  port: number;
+  bindAddr: string;
+  lanIp: string;
+  startedAt: string | null;
+  capturedCount: number;
+}
+
+export interface ProxyCaptureEntry {
+  id: string;
+  timestamp: string;
+  protocol: "http" | "https" | string;
+  method: string;
+  host: string;
+  port: number;
+  path: string;
+  url: string;
+  status: number | null;
+  durationMs: number | null;
+  bytesSent: number;
+  bytesReceived: number;
+  contentType: string | null;
+  encrypted: boolean;
+  error: string | null;
+  requestHeaders: Record<string, string>;
+  responseHeaders: Record<string, string>;
+  requestBodyPreview: string | null;
+  responseBodyPreview: string | null;
+  bodyTruncated: boolean;
+}
+
 export type AppPage =
   | "setup"
   | "devices"
@@ -325,5 +357,6 @@ export type AppPage =
   | "monitor"
   | "shell-logs"
   | "network-gps"
+  | "network-capture"
   | "rn-debug"
   | "macros";

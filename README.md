@@ -24,9 +24,9 @@ Lightweight, cross-platform Android Debug toolkit built with **Tauri v2**, **Rus
 | --- | --- |
 | ![Resource Monitor](docs/screenshots/ui_11_monitor.png) | ![Interactive Shell](docs/screenshots/ui_12_shell.png) |
 
-| Logcat & Crash Logs |
-| --- |
-| ![Logcat & Crash Logs](docs/screenshots/ui_13_logcat_crashes.png) |
+| Logcat & Crash Logs | Network Capture (Built-in Proxy) |
+| --- | --- |
+| ![Logcat & Crash Logs](docs/screenshots/ui_13_logcat_crashes.png) | ![Network Capture](docs/screenshots/ui_14_net_capture.png) |
 
 ### Screen Simulator — Real Device Testing (YouTube)
 
@@ -60,6 +60,7 @@ Applied live to `emulator-5554` using `wm size`, `wm density`, and Android cutou
 - **Resource Monitor (Device & Per-App)** — Live CPU, RAM, swap, and top-process monitoring with sparklines, plus per-app profiling (PID, CPU %, PSS/RSS RAM, Java Heap, Native Heap).
 - **Interactive Shell & Logcat / Crash Logs** — Per-device ADB shell history with quick commands and OS terminal launch (`adb -s <serial> shell`), live streaming `logcat` filtered by selected app/package/buffer/level, and dedicated crash detection + `-b crash` buffer loader.
 - **Network, Interactive Map Mock GPS & Timezone** — Toggles Wi-Fi/data/airplane mode, sets HTTP proxy, picks mock GPS coordinates on a Leaflet map with OpenStreetMap search dropdown and custom lat/lng/alt, and changes device timezone.
+- **Built-in Network Capture Proxy** — Pure-Rust HTTP/HTTPS forward proxy (`0.0.0.0:<port>`) with one-click device proxy setup (LAN, emulator `10.0.2.2`, or `adb reverse`), live request table, filtering, JSON export, full HTTP header/body previews, HTTPS `CONNECT` tunnel metadata (host, duration, bytes), and a copyable debug `network_security_config.xml` note.
 - **React Native & Metro Debug** — Probes Metro bundler status, runs `adb reverse`, reloads/opens dev menu, captures live `logcat` console logs, and extracts HTTP/network entries from OkHttp & `ReactNativeJS`.
 - **Macro Engine** — Records `getevent` touch streams, parses raw logs into reusable actions, saves/loads JSON scripts, and plays macros back with progress events.
 
@@ -156,6 +157,7 @@ All frontend calls go through typed wrappers in [src/lib/tauri.ts](src/lib/tauri
 | Apps (APK Manager) | `list_apps`, `install_apk`, `uninstall_app`, `clear_app_data`, `force_stop_app`, `launch_app_package` |
 | Monitor & Logcat / Shell | `get_device_metrics`, `get_app_pids`, `start_logcat_stream`, `stop_logcat_stream`, `get_crash_logs`, `open_external_shell` |
 | Network & GPS | `get_network_state`, `set_wifi_enabled`, `set_data_enabled`, `set_airplane_mode`, `set_http_proxy`, `set_mock_gps` |
+| Network Capture Proxy | `get_proxy_status`, `start_proxy_server`, `stop_proxy_server`, `get_proxy_entries`, `clear_proxy_entries` |
 | Macro Engine | `start_macro_recording`, `stop_macro_recording`, `play_macro`, `stop_macro_playback`, `parse_getevent_sample`, `save_macro_json`, `load_macro_json` |
 
 ### Events

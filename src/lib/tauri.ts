@@ -18,6 +18,8 @@ import type {
   MdnsService,
   MetroStatus,
   NetworkState,
+  ProxyCaptureEntry,
+  ProxyStatus,
   RnLogEntry,
   RnNetworkEntry,
   ScreenSimApplyResult,
@@ -202,6 +204,14 @@ export const api = {
   openExternalShell: (serial: string) =>
     invoke<void>("open_external_shell", { serial }),
 
+  // Built-in Network Capture Proxy
+  getProxyStatus: () => invoke<ProxyStatus>("get_proxy_status"),
+  startProxyServer: (port: number) =>
+    invoke<ProxyStatus>("start_proxy_server", { port }),
+  stopProxyServer: () => invoke<void>("stop_proxy_server"),
+  getProxyEntries: () => invoke<ProxyCaptureEntry[]>("get_proxy_entries"),
+  clearProxyEntries: () => invoke<void>("clear_proxy_entries"),
+
   // Events
   onDevicesChanged: (cb: (devices: DeviceInfo[]) => void): Promise<UnlistenFn> =>
     listen<DeviceInfo[]>("devices-changed", (e) => cb(e.payload)),
@@ -217,4 +227,8 @@ export const api = {
     listen<RnNetworkEntry>("rn-network-event", (e) => cb(e.payload)),
   onLogcatEvent: (cb: (entry: LogcatEntry) => void): Promise<UnlistenFn> =>
     listen<LogcatEntry>("logcat-event", (e) => cb(e.payload)),
+  onProxyEntryEvent: (
+    cb: (entry: ProxyCaptureEntry) => void,
+  ): Promise<UnlistenFn> =>
+    listen<ProxyCaptureEntry>("proxy-entry-event", (e) => cb(e.payload)),
 };

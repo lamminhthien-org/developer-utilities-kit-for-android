@@ -411,6 +411,46 @@ pub struct CpuSample {
 }
 
 // ============================================================
+// Built-in Network Capture Proxy Models
+// ============================================================
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProxyStatus {
+    pub running: bool,
+    pub port: u16,
+    pub bind_addr: String,
+    pub lan_ip: String,
+    pub started_at: Option<String>,
+    pub captured_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProxyCaptureEntry {
+    pub id: String,
+    pub timestamp: String,
+    pub protocol: String, // "http" | "https"
+    pub method: String,
+    pub host: String,
+    pub port: u16,
+    pub path: String,
+    pub url: String,
+    pub status: Option<u16>,
+    pub duration_ms: Option<u64>,
+    pub bytes_sent: u64,
+    pub bytes_received: u64,
+    pub content_type: Option<String>,
+    pub encrypted: bool,
+    pub error: Option<String>,
+    pub request_headers: HashMap<String, String>,
+    pub response_headers: HashMap<String, String>,
+    pub request_body_preview: Option<String>,
+    pub response_body_preview: Option<String>,
+    pub body_truncated: bool,
+}
+
+// ============================================================
 // Shared App State
 // ============================================================
 
@@ -432,6 +472,8 @@ pub struct AppState {
     pub rn_log_stop_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
     pub logcat_stop_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
     pub prev_cpu_samples: Arc<Mutex<HashMap<String, CpuSample>>>,
+    pub proxy_runtime: Arc<Mutex<Option<crate::proxy::ProxyRuntime>>>,
+    pub proxy_entries: Arc<Mutex<std::collections::VecDeque<ProxyCaptureEntry>>>,
 }
 
 impl Default for AppState {
@@ -446,6 +488,8 @@ impl Default for AppState {
             rn_log_stop_tx: Arc::new(Mutex::new(None)),
             logcat_stop_tx: Arc::new(Mutex::new(None)),
             prev_cpu_samples: Arc::new(Mutex::new(HashMap::new())),
+            proxy_runtime: Arc::new(Mutex::new(None)),
+            proxy_entries: Arc::new(Mutex::new(std::collections::VecDeque::new())),
         }
     }
 }
