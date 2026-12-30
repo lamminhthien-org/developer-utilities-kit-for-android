@@ -341,7 +341,7 @@ export function PermissionsPage() {
   }
 
   return (
-    <div className="flex h-full flex-col gap-4 p-5">
+    <div className="flex h-full min-w-0 flex-col gap-4 overflow-y-auto p-5">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -525,7 +525,7 @@ export function PermissionsPage() {
           </p>
         </div>
       ) : tab === "permissions" ? (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/60">
+        <div className="flex min-h-[280px] min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white lg:min-h-0 dark:border-zinc-800 dark:bg-zinc-900/60">
           <div className="flex items-center justify-between border-b border-zinc-200 px-3 py-2 text-[11px] font-medium text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
             <span>
               {filteredPermissions.length} permission
@@ -533,7 +533,7 @@ export function PermissionsPage() {
             </span>
             <span className="font-mono text-[10px]">{selectedPkg}</span>
           </div>
-          <div className="flex-1 overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800/70">
+          <div className="flex-1 overflow-auto divide-y divide-zinc-100 dark:divide-zinc-800/70">
             {loading && permissions.length === 0 ? (
               <div className="flex h-40 items-center justify-center text-xs text-zinc-500">
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -692,14 +692,14 @@ export function PermissionsPage() {
           </form>
 
           {/* AppOps List */}
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/60">
+          <div className="flex min-h-[260px] min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white lg:min-h-0 dark:border-zinc-800 dark:bg-zinc-900/60">
             <div className="flex items-center justify-between border-b border-zinc-200 px-3 py-2 text-[11px] font-medium text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
               <span>
                 {filteredAppOps.length} AppOp{filteredAppOps.length === 1 ? "" : "s"}
               </span>
               <span className="font-mono text-[10px]">{selectedPkg}</span>
             </div>
-            <div className="flex-1 overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800/70">
+            <div className="flex-1 overflow-auto divide-y divide-zinc-100 dark:divide-zinc-800/70">
               {loading && appOps.length === 0 ? (
                 <div className="flex h-40 items-center justify-center text-xs text-zinc-500">
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />

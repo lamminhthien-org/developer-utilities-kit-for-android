@@ -462,7 +462,7 @@ export function FileExplorerPage() {
     mode === "device" ? currentPath !== "/" : currentPath !== "." && currentPath !== "/";
 
   return (
-    <div className="flex h-full flex-col gap-4 p-5">
+    <div className="flex h-full min-w-0 flex-col gap-4 overflow-y-auto p-5">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -703,9 +703,9 @@ export function FileExplorerPage() {
 
       {/* Main Split Layout: File Table + Inline Preview */}
       {activeSerial && (
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-12">
+        <div className="grid min-h-[360px] min-w-0 flex-1 grid-cols-1 gap-3 lg:min-h-0 lg:grid-cols-12">
           {/* File Table */}
-          <div className="flex min-h-[280px] flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white lg:col-span-7 dark:border-zinc-800 dark:bg-zinc-900/60">
+          <div className="flex min-h-[280px] min-w-0 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white lg:col-span-7 lg:min-h-0 dark:border-zinc-800 dark:bg-zinc-900/60">
             <div className="flex items-center justify-between gap-2 border-b border-zinc-200 px-3 py-2 dark:border-zinc-800">
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
@@ -881,7 +881,7 @@ export function FileExplorerPage() {
           </div>
 
           {/* Inline File Preview Pane */}
-          <div className="flex min-h-[280px] flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white lg:col-span-5 dark:border-zinc-800 dark:bg-zinc-900/60">
+          <div className="flex min-h-[280px] min-w-0 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white lg:col-span-5 lg:min-h-0 dark:border-zinc-800 dark:bg-zinc-900/60">
             <div className="flex items-center justify-between gap-2 border-b border-zinc-200 px-3 py-2 text-[11px] font-medium text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
               <div className="flex min-w-0 items-center gap-1.5">
                 <FileCode className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
@@ -979,7 +979,7 @@ export function FileExplorerPage() {
                     {preview.truncated ? " · truncated at 256 KB" : ""}
                   </span>
                 </div>
-                <pre className="flex-1 overflow-auto whitespace-pre-wrap break-all bg-zinc-50 p-3 font-mono text-[11px] leading-relaxed text-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
+                <pre className="flex-1 overflow-auto whitespace-pre bg-zinc-50 p-3 font-mono text-[11px] leading-relaxed text-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
                   {displayedContent || "(empty file)"}
                 </pre>
               </div>

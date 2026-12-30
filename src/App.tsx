@@ -237,7 +237,7 @@ export function App() {
   return (
     <div className="relative flex h-full w-full overflow-hidden bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       <Sidebar />
-      <main className="h-full flex-1 overflow-y-auto bg-zinc-50/70 dark:bg-zinc-950/90">
+      <main className="h-full min-w-0 flex-1 overflow-y-auto overflow-x-auto bg-zinc-50/70 dark:bg-zinc-950/90">
         {renderPage()}
       </main>
 

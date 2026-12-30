@@ -381,7 +381,7 @@ export function PerfProfilerPage() {
   }
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto p-5">
+    <div className="flex h-full min-w-0 flex-col gap-4 overflow-y-auto p-5">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
