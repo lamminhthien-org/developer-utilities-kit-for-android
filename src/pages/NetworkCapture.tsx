@@ -44,6 +44,12 @@ const NETWORK_SECURITY_CONFIG_SNIPPET = `<!-- res/xml/network_security_config.xm
 type ProtocolFilter = "all" | "http" | "https";
 type QuickFilter = "all" | "GET" | "POST" | "CONNECT" | "2xx" | "err";
 type DetailTab = "overview" | "request" | "response";
+type CaptureEngine = "builtin" | "mitmproxy";
+
+const DEFAULT_PORTS: Record<CaptureEngine, number> = {
+  builtin: 8899,
+  mitmproxy: 8080,
+};
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -105,9 +111,9 @@ export function NetworkCapturePage() {
 
   const [status, setStatus] = useState<ProxyStatus | null>(null);
   const [extTools, setExtTools] = useState<ExternalProxyTools | null>(null);
-  const [portInput, setPortInput] = useState("8888");
+  const [engine, setEngine] = useState<CaptureEngine>("builtin");
+  const [portInput, setPortInput] = useState(String(DEFAULT_PORTS.builtin));
   const [busy, setBusy] = useState(false);
-  const [mitmBusy, setMitmBusy] = useState(false);
   const [certBusy, setCertBusy] = useState(false);
   const [deviceProxyBusy, setDeviceProxyBusy] = useState(false);
   const [deviceProxy, setDeviceProxy] = useState<string | null>(null);
@@ -210,7 +216,11 @@ export function NetworkCapturePage() {
       setStatus(st);
       setExtTools(tools);
       if (st.running) {
+        setEngine("builtin");
         setPortInput(String(st.port));
+      } else if (tools.mitmproxyRunning) {
+        setEngine("mitmproxy");
+        setPortInput(String(tools.mitmproxyPort ?? DEFAULT_PORTS.mitmproxy));
       }
       setEntries(list);
     } catch {
@@ -275,23 +285,64 @@ export function NetworkCapturePage() {
     };
   }, []);
 
+  const activeEngine: CaptureEngine | null = status?.running
+    ? "builtin"
+    : extTools?.mitmproxyRunning
+      ? "mitmproxy"
+      : null;
+  const isCapturing = activeEngine !== null;
+
   const parsedPort = Number.parseInt(portInput, 10);
   const validPort = Number.isInteger(parsedPort) && parsedPort >= 1024 && parsedPort <= 65535;
-  const activePort = status?.running ? status.port : validPort ? parsedPort : 8888;
+  const activePort = status?.running
+    ? status.port
+    : extTools?.mitmproxyRunning
+      ? (extTools.mitmproxyPort ?? DEFAULT_PORTS.mitmproxy)
+      : validPort
+        ? parsedPort
+        : DEFAULT_PORTS[engine];
   const recommendedTarget = isEmulator
     ? `10.0.2.2:${activePort}`
     : `${status?.lanIp ?? "127.0.0.1"}:${activePort}`;
 
+  const handleSelectEngine = (next: CaptureEngine) => {
+    if (isCapturing || next === engine) return;
+    setEngine(next);
+    setPortInput(String(DEFAULT_PORTS[next]));
+  };
+
+  const stopActiveCapture = async () => {
+    if (status?.running) {
+      await api.stopProxyServer();
+      setStatus((prev) => (prev ? { ...prev, running: false, startedAt: null } : prev));
+    }
+    if (extTools?.mitmproxyRunning) {
+      await api.stopMitmproxyCapture();
+      setExtTools((prev) =>
+        prev ? { ...prev, mitmproxyRunning: false, mitmproxyPort: null } : prev,
+      );
+    }
+  };
+
   const handleToggleServer = async () => {
     setBusy(true);
     try {
-      if (status?.running) {
-        await api.stopProxyServer();
-        setStatus((prev) => (prev ? { ...prev, running: false, startedAt: null } : prev));
+      if (isCapturing) {
+        await stopActiveCapture();
+        if (activeSerial && deviceProxy) {
+          try {
+            await api.setHttpProxy(activeSerial, null);
+            setDeviceProxy(null);
+          } catch {
+            // ignore if device disconnected
+          }
+        }
         addToast({
           kind: "info",
           title: "Proxy stopped",
-          message: "Local HTTP/HTTPS capture proxy has been stopped.",
+          message: activeSerial
+            ? "Stopped capture proxy and cleared the device HTTP proxy."
+            : "Capture proxy has been stopped.",
         });
       } else {
         if (!validPort) {
@@ -302,12 +353,35 @@ export function NetworkCapturePage() {
           });
           return;
         }
-        const st = await api.startProxyServer(parsedPort);
-        setStatus(st);
+        const target = isEmulator
+          ? `10.0.2.2:${parsedPort}`
+          : `${status?.lanIp ?? "127.0.0.1"}:${parsedPort}`;
+
+        if (engine === "mitmproxy") {
+          const tools = await api.startMitmproxyCapture(parsedPort);
+          setExtTools(tools);
+        } else {
+          const st = await api.startProxyServer(parsedPort);
+          setStatus(st);
+        }
+
+        let routedMsg = "";
+        if (activeSerial) {
+          try {
+            const res = await api.setHttpProxy(activeSerial, target);
+            if (res.success) {
+              setDeviceProxy(target);
+              routedMsg = ` Device proxy set to ${target}.`;
+            }
+          } catch {
+            // leave user able to apply manually
+          }
+        }
+
         addToast({
           kind: "success",
-          title: "Proxy running",
-          message: `Listening on 0.0.0.0:${st.port} (LAN: ${st.lanIp}:${st.port})`,
+          title: engine === "mitmproxy" ? "mitmproxy running" : "Proxy running",
+          message: `Listening on :${parsedPort}.${routedMsg}`,
         });
       }
     } catch (err) {
@@ -424,37 +498,44 @@ export function NetworkCapturePage() {
   const presetTarget = (port: number) =>
     isEmulator ? `10.0.2.2:${port}` : `${status?.lanIp ?? "127.0.0.1"}:${port}`;
 
-  const handleToggleMitmproxy = async () => {
-    setMitmBusy(true);
+  const handleUseExternalPreset = async (port: number) => {
+    if (!activeSerial) {
+      addToast({
+        kind: "warning",
+        title: "No active device",
+        message: "Select an Android device first.",
+      });
+      return;
+    }
+    setDeviceProxyBusy(true);
     try {
-      if (extTools?.mitmproxyRunning) {
-        await api.stopMitmproxyCapture();
-        setExtTools((prev) =>
-          prev ? { ...prev, mitmproxyRunning: false, mitmproxyPort: null } : prev,
-        );
-        addToast({
-          kind: "info",
-          title: "mitmproxy stopped",
-          message: "Stopped mitmdump capture process.",
-        });
-      } else {
-        const port = 8080;
-        const tools = await api.startMitmproxyCapture(port);
-        setExtTools(tools);
+      if (isCapturing) {
+        await stopActiveCapture();
+      }
+      const target = presetTarget(port);
+      const res = await api.setHttpProxy(activeSerial, target);
+      if (res.success) {
+        setDeviceProxy(target);
         addToast({
           kind: "success",
-          title: "mitmproxy running",
-          message: `Listening on :${port}. Click the mitmproxy preset to route your device.`,
+          title: "External proxy active",
+          message: `Set ${activeSerial} HTTP proxy to ${target}.`,
+        });
+      } else {
+        addToast({
+          kind: "error",
+          title: "Failed to set proxy",
+          message: res.message || res.stderr,
         });
       }
     } catch (err) {
       addToast({
         kind: "error",
-        title: "mitmproxy unavailable",
+        title: "Failed to set proxy",
         message: formatError(err),
       });
     } finally {
-      setMitmBusy(false);
+      setDeviceProxyBusy(false);
     }
   };
 
@@ -564,12 +645,49 @@ export function NetworkCapturePage() {
           <div className="flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-800 dark:bg-zinc-900">
             <span
               className={`h-2 w-2 rounded-full ${
-                status?.running ? "animate-pulse bg-emerald-500" : "bg-zinc-400 dark:bg-zinc-600"
+                isCapturing ? "animate-pulse bg-emerald-500" : "bg-zinc-400 dark:bg-zinc-600"
               }`}
             />
             <span className="font-medium text-zinc-700 dark:text-zinc-300">
-              {status?.running ? `Listening :${status.port}` : "Stopped"}
+              {isCapturing
+                ? `Listening :${activePort} (${activeEngine === "mitmproxy" ? "mitmproxy" : "Built-in"})`
+                : "Stopped"}
             </span>
+          </div>
+
+          <div
+            className="flex rounded-lg border border-zinc-200 bg-white p-0.5 text-[11px] dark:border-zinc-800 dark:bg-zinc-900"
+            title="Choose proxy engine"
+          >
+            <button
+              type="button"
+              disabled={isCapturing}
+              onClick={() => handleSelectEngine("builtin")}
+              className={`rounded-md px-2 py-1 font-medium transition-colors disabled:opacity-60 ${
+                engine === "builtin"
+                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                  : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+              }`}
+            >
+              Built-in
+            </button>
+            <button
+              type="button"
+              disabled={isCapturing || !extTools?.mitmproxyInstalled}
+              onClick={() => handleSelectEngine("mitmproxy")}
+              title={
+                extTools?.mitmproxyInstalled
+                  ? "Use mitmproxy for HTTPS decryption (requires CA cert)"
+                  : "Install mitmproxy first (brew install mitmproxy)"
+              }
+              className={`rounded-md px-2 py-1 font-medium transition-colors disabled:opacity-50 ${
+                engine === "mitmproxy"
+                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                  : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+              }`}
+            >
+              mitmproxy
+            </button>
           </div>
 
           <input
@@ -577,9 +695,9 @@ export function NetworkCapturePage() {
             min={1024}
             max={65535}
             value={portInput}
-            disabled={status?.running}
+            disabled={isCapturing}
             onChange={(e) => setPortInput(e.target.value)}
-            className="w-24 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 font-mono text-xs text-zinc-800 outline-none focus:border-emerald-500 disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+            className="w-20 rounded-lg border border-zinc-200 bg-white px-2 py-1.5 font-mono text-xs text-zinc-800 outline-none focus:border-emerald-500 disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
             title="Proxy port (1024-65535)"
           />
 
@@ -588,19 +706,19 @@ export function NetworkCapturePage() {
             onClick={() => void handleToggleServer()}
             disabled={busy}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-white transition-colors disabled:opacity-60 ${
-              status?.running
+              isCapturing
                 ? "bg-rose-600 hover:bg-rose-500"
                 : "bg-emerald-600 hover:bg-emerald-500"
             }`}
           >
             {busy ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : status?.running ? (
+            ) : isCapturing ? (
               <Square className="h-3.5 w-3.5 fill-current" />
             ) : (
               <Play className="h-3.5 w-3.5 fill-current" />
             )}
-            {status?.running ? "Stop Proxy" : "Start Proxy"}
+            {isCapturing ? "Stop Proxy" : "Start Proxy"}
           </button>
         </div>
       </div>
@@ -694,7 +812,7 @@ export function NetworkCapturePage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={!activeSerial || deviceProxyBusy || !status?.running}
+            disabled={!activeSerial || deviceProxyBusy || !isCapturing}
             onClick={() => void handleApplyDeviceProxy(recommendedTarget, false)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-500/20 disabled:opacity-50 dark:text-emerald-400"
           >
@@ -702,7 +820,7 @@ export function NetworkCapturePage() {
           </button>
           <button
             type="button"
-            disabled={!activeSerial || deviceProxyBusy || !status?.running}
+            disabled={!activeSerial || deviceProxyBusy || !isCapturing}
             onClick={() => void handleApplyDeviceProxy(`127.0.0.1:${activePort}`, true)}
             title="Uses adb reverse so USB devices can route without LAN Wi-Fi"
             className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
@@ -730,7 +848,7 @@ export function NetworkCapturePage() {
         </div>
       </div>
 
-      {/* External Proxy Presets (Proxyman / Charles / mitmproxy) & CA Cert Push */}
+      {/* External Proxy Presets (Proxyman / Charles) & CA Cert Push */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-900/70">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
@@ -739,8 +857,8 @@ export function NetworkCapturePage() {
           <button
             type="button"
             disabled={!activeSerial || deviceProxyBusy}
-            onClick={() => void handleApplyDeviceProxy(presetTarget(9090), false)}
-            title="Route device to Proxyman on port 9090"
+            onClick={() => void handleUseExternalPreset(9090)}
+            title="Stop local capture and route device to Proxyman on port 9090"
             className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
           >
             <span
@@ -753,8 +871,8 @@ export function NetworkCapturePage() {
           <button
             type="button"
             disabled={!activeSerial || deviceProxyBusy}
-            onClick={() => void handleApplyDeviceProxy(presetTarget(8888), false)}
-            title="Route device to Charles Proxy on port 8888"
+            onClick={() => void handleUseExternalPreset(8888)}
+            title="Stop local capture and route device to Charles Proxy on port 8888"
             className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
           >
             <span
@@ -764,50 +882,9 @@ export function NetworkCapturePage() {
             />
             Charles (:8888)
           </button>
-          <button
-            type="button"
-            disabled={!activeSerial || deviceProxyBusy}
-            onClick={() => void handleApplyDeviceProxy(presetTarget(8080), false)}
-            title="Route device to mitmproxy on port 8080"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                extTools?.mitmproxyInstalled ? "bg-emerald-500" : "bg-zinc-400"
-              }`}
-            />
-            mitmproxy (:8080)
-          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={mitmBusy}
-            onClick={() => void handleToggleMitmproxy()}
-            title={
-              extTools?.mitmproxyInstalled
-                ? "Run mitmdump on :8080 and stream decrypted flows here"
-                : "Requires mitmproxy (brew install mitmproxy)"
-            }
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors disabled:opacity-50 ${
-              extTools?.mitmproxyRunning
-                ? "border-rose-500/40 bg-rose-500/10 text-rose-700 hover:bg-rose-500/20 dark:text-rose-400"
-                : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
-            }`}
-          >
-            {mitmBusy ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
-            ) : extTools?.mitmproxyRunning ? (
-              <Square className="h-3 w-3 fill-current" />
-            ) : (
-              <Play className="h-3 w-3 fill-current" />
-            )}
-            {extTools?.mitmproxyRunning
-              ? `Stop mitmproxy (:${extTools.mitmproxyPort ?? 8080})`
-              : "Start mitmproxy"}
-          </button>
-
           <button
             type="button"
             disabled={!activeSerial || certBusy}
@@ -969,12 +1046,12 @@ export function NetworkCapturePage() {
               <div className="flex h-full flex-col items-center justify-center p-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
                 <Radio className="mb-2 h-6 w-6 text-zinc-300 dark:text-zinc-700" />
                 <p className="font-medium text-zinc-700 dark:text-zinc-300">
-                  {status?.running ? "Waiting for traffic…" : "Proxy is stopped"}
+                  {isCapturing ? "Waiting for traffic…" : "Proxy is stopped"}
                 </p>
                 <p className="mt-1 max-w-xs text-[11px]">
-                  {status?.running
-                    ? "Apply the device proxy above, then open a browser or app on your Android device."
-                    : "Click Start Proxy to begin capturing HTTP requests and HTTPS CONNECT metadata."}
+                  {isCapturing
+                    ? "Open a browser or app on your Android device to inspect live requests."
+                    : "Choose Built-in or mitmproxy and click Start Proxy to capture traffic and auto-route your device."}
                 </p>
               </div>
             ) : (

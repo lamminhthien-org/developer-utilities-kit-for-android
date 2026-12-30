@@ -7,10 +7,11 @@ pub mod proxy;
 pub mod scrcpy;
 
 use models::AppState;
+use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -104,6 +105,20 @@ pub fn run() {
             commands::start_mitmproxy_capture,
             commands::stop_mitmproxy_capture,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+
+    app.run(|app_handle, event| {
+        if matches!(event, tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit) {
+            let state = app_handle.state::<AppState>();
+            if let Ok(mut guard) = state.mitm_stop_tx.try_lock() {
+                if let Some(tx) = guard.take() {
+                    let _ = tx.send(true);
+                }
+            }
+            if let Ok(mut port_guard) = state.mitm_port.try_lock() {
+                *port_guard = None;
+            };
+        }
+    });
 }
