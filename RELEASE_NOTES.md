@@ -1,5 +1,28 @@
 # Release Notes — Developer Utilities Kit for Android
 
+## v0.5.0 — UI Inspector Code, Docs & Test Generator
+
+**Date:** 2026-12-31
+
+### Highlights
+
+- **UI Inspector Code & Doc Generator (`src/lib/uiInspectorGenerators.ts`, `src/components/UiCodeGeneratorModal.tsx`, `src/pages/UiInspector.tsx`)**:
+  - Added a **Generate** button in the UI Layout Inspector toolbar to turn any captured view hierarchy into ready-to-use instructions, documentation, and mobile automation code.
+  - **Instruction JSON (`*-instructions.json`)**: Structured screen metadata, viewport, bounds/center coordinates, preferred & fallback selectors (`accessibilityId`, `resourceId`, `xpath`, `uiSelector`), flags, action type (`tap` / `input_text`), and `adbCommand`.
+  - **ADB Tap Commands (`*-tap-commands.sh`)**: Runnable shell script of `adb [-s <serial>] shell input tap <x> <y>` commands with comments, optional `sleep` delay, and `input text` hints for editable fields.
+  - **Markdown Doc (`*-ui-guide.md`)**: Summary table and detailed per-element reference with bounds, selectors, flags, and ADB commands.
+  - **Appium + Cucumber**: Generates **Feature (`.feature`)**, **Step Definitions**, and **Page Object** files for **JavaScript (WebdriverIO)**, **Java (Appium Java Client 9+)**, and **Python (Behave)**.
+  - **Maestro YAML (`*-flow.yaml`)**: Ready-to-run Maestro flow targeting resource-id, text/content-desc, or tap coordinates.
+  - **Interactive Element Picker**: Check/uncheck exact elements, search, filter by **Clickable only** / **+ Labeled text** / **Zero bounds**, customize screen name & package name, and one-click **Copy** or **Download**.
+- **Version Sync**:
+  - Bumped version to `0.5.0` across `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json`.
+
+### Verification
+
+- **Frontend build**: `npm run build` (`tsc && vite build`) passed in 1.17s.
+
+---
+
 ## v0.4.1 — UI Inspector State Persistence
 
 **Date:** 2026-12-31

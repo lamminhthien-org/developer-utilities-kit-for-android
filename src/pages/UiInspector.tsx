@@ -23,8 +23,10 @@ import {
   MousePointerClick,
   Search,
   Smartphone,
+  Sparkles,
   X,
 } from "lucide-react";
+import { UiCodeGeneratorModal } from "../components/UiCodeGeneratorModal";
 import { api } from "../lib/tauri";
 import type { UiNode } from "../lib/types";
 import { useDevicesStore } from "../store/devices";
@@ -189,6 +191,7 @@ export function UiInspectorPage() {
   const [tapping, setTapping] = useState(false);
   const [updatingFlags, setUpdatingFlags] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [generatorOpen, setGeneratorOpen] = useState(false);
 
   const treeItemRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -599,6 +602,17 @@ export function UiInspectorPage() {
               <option value="show">Show</option>
             </select>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setGeneratorOpen(true)}
+            disabled={!snapshot}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-500/20 disabled:opacity-40 dark:text-emerald-400"
+            title="Generate JSON instructions, ADB commands, Markdown doc, or Appium + Cucumber tests"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Generate
+          </button>
 
           <button
             type="button"
@@ -1130,6 +1144,15 @@ export function UiInspectorPage() {
             )}
           </div>
         </div>
+      )}
+
+      {snapshot && (
+        <UiCodeGeneratorModal
+          open={generatorOpen}
+          snapshot={snapshot}
+          activeSerial={activeSerial}
+          onClose={() => setGeneratorOpen(false)}
+        />
       )}
     </div>
   );
