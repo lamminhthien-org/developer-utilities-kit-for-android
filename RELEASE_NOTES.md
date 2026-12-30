@@ -1,5 +1,28 @@
 # Release Notes — Developer Utilities Kit for Android
 
+## v0.2.1 — AVD Fresh Boot, Proxy Reset Fix & Context Menu Guard
+
+**Date:** 2026-12-30
+
+### Highlights
+
+- **AVD Fresh Boot (`src-tauri/src/adb/emulator.rs`, `src-tauri/src/commands.rs`, `src/lib/tauri.ts`, `src/pages/Devices.tsx`)**:
+  - Added a **Fresh Boot** action on each AVD card that launches the emulator with `-no-snapshot-load` (`coldBoot` parameter on `launch_avd`).
+  - Extracted `build_launch_args` helper and reorganized AVD card action buttons into two clean rows (**Launch / Fresh Boot** and **Clone / Wipe / Delete**).
+- **HTTP Proxy Reset Fix (`src-tauri/src/adb/network.rs`)**:
+  - Clearing the device HTTP proxy now deletes `http_proxy`, `global_http_proxy_host`, `global_http_proxy_port`, `global_http_proxy_exclusion_list`, and `global_proxy_pac_url` before setting `http_proxy :0`, ensuring stale proxy settings are fully cleared.
+- **Disable Default Right-Click Context Menu (`src/App.tsx`)**:
+  - Prevented the default browser/webview right-click context menu to avoid accidental page reloads (included in `main-2` since `v0.2.0`).
+- **Version Sync**:
+  - Bumped version to `0.2.1` across `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json`.
+
+### Verification
+
+- **Frontend build**: `npm run build` (`tsc && vite build`) passed.
+- **Rust unit tests**: `cargo test --manifest-path src-tauri/Cargo.toml` — **48 passed, 0 failed** (including new `adb::emulator::tests::test_build_launch_args`).
+
+---
+
 ## Network Throttle & Sudden Disconnect / Reconnect Simulator
 
 **Date:** 2026-12-30

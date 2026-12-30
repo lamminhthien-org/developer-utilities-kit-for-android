@@ -529,8 +529,12 @@ pub async fn list_avds() -> Result<Vec<AvdInfo>, String> {
 }
 
 #[tauri::command]
-pub async fn launch_avd(name: String, wipe_data: bool) -> Result<CommandResult, String> {
-    adb::emulator::launch_avd(&name, wipe_data).await
+pub async fn launch_avd(
+    name: String,
+    wipe_data: bool,
+    cold_boot: bool,
+) -> Result<CommandResult, String> {
+    adb::emulator::launch_avd(&name, wipe_data, cold_boot).await
 }
 
 #[tauri::command]
