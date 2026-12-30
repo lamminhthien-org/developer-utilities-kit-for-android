@@ -129,6 +129,16 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 # Build production desktop installers
 npm run tauri build
+
+# Auto-detect host OS and build matching desktop bundles with Yarn
+yarn bundle
+
+# Preview detected OS and command without building
+yarn bundle --dry-run
+
+# Build debug bundles or override targets
+yarn bundle:debug
+yarn bundle --bundles app
 ```
 
 ## IPC Summary
