@@ -8,14 +8,20 @@ import { AppsPage } from "./pages/Apps";
 import { ControlPage } from "./pages/Control";
 import { DevicesPage } from "./pages/Devices";
 import { EventLogPage } from "./pages/EventLog";
+import { FileExplorerPage } from "./pages/FileExplorer";
+import { IntentTesterPage } from "./pages/IntentTester";
 import { MacrosPage } from "./pages/Macros";
 import { MonitorPage } from "./pages/Monitor";
 import { NetworkCapturePage } from "./pages/NetworkCapture";
 import { NetworkGpsPage } from "./pages/NetworkGps";
+import { PerfProfilerPage } from "./pages/PerfProfiler";
+import { PermissionsPage } from "./pages/Permissions";
+import { PowerDevPage } from "./pages/PowerDev";
 import { RnDebugPage } from "./pages/RnDebug";
 import { ScreenSimPage } from "./pages/ScreenSim";
 import { SetupPage } from "./pages/Setup";
 import { ShellLogsPage } from "./pages/ShellLogs";
+import { UiInspectorPage } from "./pages/UiInspector";
 import { useDevicesStore } from "./store/devices";
 import { formatError, useUiStore } from "./store/ui";
 
@@ -199,8 +205,20 @@ export function App() {
         return <ScreenSimPage />;
       case "apps":
         return <AppsPage />;
+      case "permissions":
+        return <PermissionsPage />;
+      case "ui-inspector":
+        return <UiInspectorPage />;
+      case "intent-tester":
+        return <IntentTesterPage />;
+      case "files":
+        return <FileExplorerPage />;
       case "monitor":
         return <MonitorPage />;
+      case "perf-profiler":
+        return <PerfProfilerPage />;
+      case "power-dev":
+        return <PowerDevPage />;
       case "shell-logs":
         return <ShellLogsPage />;
       case "event-log":

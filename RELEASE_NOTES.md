@@ -1,5 +1,49 @@
 # Release Notes — Developer Utilities Kit for Android
 
+## v0.4.0 — Six New Android Debug & Profiling Suites
+
+**Date:** 2026-12-30
+
+### Highlights
+
+Added **6 new debugging and profiling pages** inspired by common Android developer workflows and open-source ADB toolkits (`awesome-adb`, `uiautomator2`, `appops`, `dumpsys`, `perfetto`, `run-as`).
+
+- **Deep Link & Intent Tester (`src-tauri/src/adb/intents.rs`, `src/pages/IntentTester.tsx`)**:
+  - Test custom URI schemes & HTTPS App Links (`am start -W`) with `LaunchState`, `TotalTime`, `WaitTime`, and resolved `Activity` readout.
+  - Build Activity & Broadcast intents with dynamic typed extras (`string`, `bool`, `int`, `long`, `float`), categories, component, and flags.
+  - Inspect & re-verify App Links (`pm get-app-links` / `pm verify-app-links --re-verify`).
+  - Live **Top Resumed Activity** card (`dumpsys activity activities`), safe shell-quoted command preview with Copy button, and `localStorage`-backed history & saved presets.
+- **UI Layout & Hierarchy Inspector (`src-tauri/src/adb/ui_inspector.rs`, `src/pages/UiInspector.tsx`)**:
+  - Captures live screenshot + `uiautomator dump /dev/tty` (with `/sdcard/window_dump.xml` fallback) and parses the XML hierarchy in pure Rust.
+  - Interactive screenshot canvas with SVG bounding-box overlay (hover to inspect, click to select smallest node under cursor).
+  - Searchable, collapsible View Hierarchy Tree with "Clickable only" filter and Node Details Inspector (`resource-id`, bounds, XPath copy, **Tap Center** via `input tap`).
+  - Quick toggles for **Layout Bounds** (`debug.layout`) and **GPU Overdraw** (`debug.hwui.overdraw`).
+- **App Permissions & AppOps Manager (`src-tauri/src/adb/permissions.rs`, `src/pages/Permissions.tsx`)**:
+  - Inspects runtime & install permissions from `dumpsys package` with search and filter pills (`All`, `Runtime`, `Granted`, `Denied`).
+  - One-click Grant / Revoke / Reset all runtime permissions (`pm grant` / `pm revoke` / `pm reset-permissions`).
+  - Granular **AppOps** tab (`appops get/set/reset`) with mode selector (`allow`, `ignore`, `deny`, `default`, `foreground`), custom AppOp setter, and Quick QA Presets (deny background location, allow overlay, allow mock location, etc.).
+- **App Sandbox Inspector & Device File Explorer (`src-tauri/src/adb/files.rs`, `src/pages/FileExplorer.tsx`)**:
+  - Dual-mode browser: **Device Storage** (`/sdcard`, `/sdcard/Download`, `/sdcard/DCIM`, `/data/local/tmp`) and **App Sandbox (`run-as <pkg>`)** (`shared_prefs`, `databases`, `files`, `cache`).
+  - Detects non-debuggable apps gracefully with an explicit warning banner.
+  - Inline monospace preview (XML/JSON/text, JSON pretty-print, 256 KB cap, binary detection), native **Pull** / **Push** dialogs, and safe delete with inline confirmation.
+- **Performance, Jank & Exit-Info Profiler (`src-tauri/src/adb/perf.rs`, `src/pages/PerfProfiler.tsx`)**:
+  - **GPU / Frame Jank (`dumpsys gfxinfo`)**: KPI cards for Total Frames, Janky Frames & %, P50/P90/P95/P99 render times, pure-CSS frame-time histogram, and Reset Stats.
+  - **App Exit History (`dumpsys activity exit-info`)**: Structured table of process deaths with badges (`CRASH`, `ANR`, `LOW_MEMORY`, `EXCESSIVE_RESOURCE_USAGE`, etc.), PID, PSS/RSS, and expandable raw details.
+  - Timed **Perfetto Trace Capture** (`.perfetto-trace` ready for `https://ui.perfetto.dev`), full **`adb bugreport`** zip export, and HWUI Overdraw / Profile GPU Rendering toggles.
+- **Power, Doze & Dev Options Simulator (`src-tauri/src/adb/power_dev.rs`, `src/pages/PowerDev.tsx`)**:
+  - **Battery Simulator (`dumpsys battery`)**: Override level (0–100% + quick presets), charging/unplugged state, temperature, and one-click reset.
+  - **Doze Mode & App Standby (`dumpsys deviceidle`, `am set-standby-bucket`)**: Force Idle, Step, Unforce, whitelist/remove package, and switch Standby Bucket (`active`, `working_set`, `frequent`, `rare`, `restricted`).
+  - **Quick Developer Options**: Animation scale presets (`0x`–`5x`), Dark Mode (`Light`/`Dark`/`Auto`), Font Scale slider, **Show Touches**, **Pointer Location**, and **Stay Awake**.
+- **Version Sync**:
+  - Bumped version to `0.4.0` across `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json`.
+
+### Verification
+
+- **Frontend build**: `npm run build` (`tsc && vite build`) passed in 1.18s.
+- **Rust unit tests**: `cargo test --manifest-path src-tauri/Cargo.toml --lib` — **93 passed, 0 failed** (including unit tests for all 6 new ADB modules).
+
+---
+
 ## v0.3.0 — Event Log & ADB Command History
 
 **Date:** 2026-12-30

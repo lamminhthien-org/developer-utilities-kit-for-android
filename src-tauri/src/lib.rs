@@ -120,6 +120,51 @@ pub fn run() {
             commands::export_event_logs_gzip,
             commands::clear_event_logs,
             commands::record_app_event,
+            // Deep Link & Intent Tester
+            commands::send_intent,
+            commands::get_app_links,
+            commands::verify_app_links,
+            commands::get_top_activity,
+            // UI Layout & Hierarchy Inspector
+            commands::capture_ui_snapshot,
+            commands::tap_point,
+            commands::get_ui_debug_flags,
+            commands::set_layout_bounds,
+            commands::set_gpu_overdraw,
+            // App Permissions & AppOps
+            commands::get_app_permissions,
+            commands::set_runtime_permission,
+            commands::reset_app_permissions,
+            commands::set_app_op,
+            commands::reset_app_ops,
+            // Device File Explorer & App Sandbox
+            commands::list_device_files,
+            commands::read_device_file_preview,
+            commands::pull_device_file,
+            commands::push_device_file,
+            commands::delete_device_file,
+            // Performance, Jank & Exit-Info Profiler
+            commands::get_app_exit_info,
+            commands::get_gfx_info,
+            commands::reset_gfx_info,
+            commands::capture_perfetto_trace,
+            commands::capture_bugreport,
+            commands::get_perf_render_flags,
+            commands::set_perf_render_flags,
+            // Power, Doze & Dev Options Simulator
+            commands::get_battery_status,
+            commands::set_battery_simulation,
+            commands::reset_battery_simulation,
+            commands::get_doze_status,
+            commands::set_doze_action,
+            commands::set_doze_whitelist,
+            commands::get_standby_bucket,
+            commands::set_standby_bucket,
+            commands::get_dev_options,
+            commands::set_animation_scales,
+            commands::set_dark_mode,
+            commands::set_font_scale,
+            commands::set_dev_toggle,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
