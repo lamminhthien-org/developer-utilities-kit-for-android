@@ -26,9 +26,10 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../lib/tauri";
-import type { UiDebugFlags, UiNode, UiSnapshot } from "../lib/types";
+import type { UiNode } from "../lib/types";
 import { useDevicesStore } from "../store/devices";
 import { formatError, useUiStore } from "../store/ui";
+import { useUiInspectorStore } from "../store/uiInspector";
 
 interface FlatNode {
   node: UiNode;
@@ -169,23 +170,25 @@ export function UiInspectorPage() {
   const activeSerial = useDevicesStore((s) => s.activeSerial);
   const addToast = useUiStore((s) => s.addToast);
 
-  const [snapshot, setSnapshot] = useState<UiSnapshot | null>(null);
+  const snapshot = useUiInspectorStore((s) => s.snapshot);
+  const setSnapshot = useUiInspectorStore((s) => s.setSnapshot);
+  const debugFlags = useUiInspectorStore((s) => s.debugFlags);
+  const setDebugFlags = useUiInspectorStore((s) => s.setDebugFlags);
+  const selectedId = useUiInspectorStore((s) => s.selectedId);
+  const setSelectedId = useUiInspectorStore((s) => s.setSelectedId);
+  const expandedIds = useUiInspectorStore((s) => s.expandedIds);
+  const setExpandedIds = useUiInspectorStore((s) => s.setExpandedIds);
+  const showOverlayBoxes = useUiInspectorStore((s) => s.showOverlayBoxes);
+  const setShowOverlayBoxes = useUiInspectorStore((s) => s.setShowOverlayBoxes);
+  const search = useUiInspectorStore((s) => s.search);
+  const setSearch = useUiInspectorStore((s) => s.setSearch);
+  const clickableOnly = useUiInspectorStore((s) => s.clickableOnly);
+  const setClickableOnly = useUiInspectorStore((s) => s.setClickableOnly);
+
   const [capturing, setCapturing] = useState(false);
   const [tapping, setTapping] = useState(false);
-
-  const [debugFlags, setDebugFlags] = useState<UiDebugFlags>({
-    layoutBounds: false,
-    overdraw: "false",
-  });
   const [updatingFlags, setUpdatingFlags] = useState(false);
-
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
-  const [showOverlayBoxes, setShowOverlayBoxes] = useState(true);
-
-  const [search, setSearch] = useState("");
-  const [clickableOnly, setClickableOnly] = useState(false);
 
   const treeItemRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -225,7 +228,7 @@ export function UiInspectorPage() {
     setCapturing(true);
     try {
       const snap = await api.captureUiSnapshot(activeSerial);
-      setSnapshot(snap);
+      setSnapshot(snap, activeSerial);
       setHoveredId(null);
 
       // Default expand first 2 levels for easy browsing
@@ -258,7 +261,7 @@ export function UiInspectorPage() {
     } finally {
       setCapturing(false);
     }
-  }, [activeSerial, addToast]);
+  }, [activeSerial, addToast, setExpandedIds, setSelectedId, setSnapshot]);
 
   const handleToggleLayoutBounds = async () => {
     if (!activeSerial) return;
