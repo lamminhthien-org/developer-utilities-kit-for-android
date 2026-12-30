@@ -36,6 +36,8 @@ import type {
   NetworkDropEvent,
   NetworkState,
   NetworkThrottleStatus,
+  OcrDetectionResult,
+  OcrStatus,
   PerfRenderFlags,
   ProxyCaptureEntry,
   ProxyStatus,
@@ -47,6 +49,7 @@ import type {
   ScrcpyConfig,
   ScrcpySession,
   TopActivityInfo,
+  TroubleshootReport,
   UiDebugFlags,
   UiSnapshot,
   WifiPairingEvent,
@@ -74,6 +77,19 @@ export const api = {
   startWifiQrWatcher: (serviceName: string, password: string) =>
     invoke<void>("start_wifi_qr_watcher", { serviceName, password }),
   stopWifiQrWatcher: () => invoke<void>("stop_wifi_qr_watcher"),
+
+  // Connection Troubleshooter
+  restartAdbServer: () => invoke<CommandResult>("restart_adb_server"),
+  diagnoseConnection: (mode: "wireless" | "cable", target?: string | null) =>
+    invoke<TroubleshootReport>("diagnose_connection", {
+      mode,
+      target: target ?? null,
+    }),
+  resetUsbTcpip: (serial: string, port?: number) =>
+    invoke<CommandResult>("reset_usb_tcpip", {
+      serial,
+      port: port ?? 5555,
+    }),
 
   // Display, Keys & Media
   getDisplayInfo: (serial: string) => invoke<DisplayInfo>("get_display_info", { serial }),
@@ -461,6 +477,14 @@ export const api = {
     invoke<CommandResult>("set_font_scale", { serial, scale }),
   setDevToggle: (serial: string, key: string, enabled: boolean) =>
     invoke<CommandResult>("set_dev_toggle", { serial, key, enabled }),
+
+  // Bundled PaddleOCR / RapidOCR (ONNX)
+  getOcrStatus: () => invoke<OcrStatus>("get_ocr_status"),
+  runOcrOnSnapshot: (imageDataUrl: string, model?: "latin" | "vietnamese") =>
+    invoke<OcrDetectionResult>("run_ocr_on_snapshot", {
+      imageDataUrl,
+      model: model ?? "latin",
+    }),
 
   // Events
   onDevicesChanged: (cb: (devices: DeviceInfo[]) => void): Promise<UnlistenFn> =>

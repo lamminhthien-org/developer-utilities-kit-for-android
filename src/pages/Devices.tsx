@@ -13,10 +13,12 @@ import {
   Smartphone,
   Trash2,
   Wifi,
+  Wrench,
   X,
 } from "lucide-react";
 import { DeviceCard } from "../components/DeviceCard";
 import { QrModal } from "../components/QrModal";
+import { TroubleshootModal } from "../components/TroubleshootModal";
 import { WifiConnectModal } from "../components/WifiConnectModal";
 import { api } from "../lib/tauri";
 import type { AvdInfo } from "../lib/types";
@@ -55,7 +57,21 @@ export function DevicesPage() {
   const [tab, setTab] = useState<DevicesTab>("connected");
   const [qrOpen, setQrOpen] = useState(false);
   const [wifiOpen, setWifiOpen] = useState(false);
+  const [troubleshootOpen, setTroubleshootOpen] = useState(false);
+  const [troubleshootMode, setTroubleshootMode] = useState<"wireless" | "cable">(
+    "wireless",
+  );
+  const [troubleshootTarget, setTroubleshootTarget] = useState("");
   const [busySerial, setBusySerial] = useState<string | null>(null);
+
+  const openTroubleshoot = (
+    mode: "wireless" | "cable" = "wireless",
+    target = "",
+  ) => {
+    setTroubleshootMode(mode);
+    setTroubleshootTarget(target);
+    setTroubleshootOpen(true);
+  };
 
   // AVD state
   const [avds, setAvds] = useState<AvdInfo[]>([]);
@@ -279,6 +295,15 @@ export function DevicesPage() {
 
               <button
                 type="button"
+                onClick={() => openTroubleshoot("wireless")}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-500/20 dark:text-amber-400"
+              >
+                <Wrench className="h-3.5 w-3.5" />
+                Troubleshoot
+              </button>
+
+              <button
+                type="button"
                 onClick={() => void refreshDevices()}
                 disabled={loading}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-medium text-white shadow-sm transition-colors hover:bg-emerald-600 disabled:opacity-50"
@@ -373,6 +398,14 @@ export function DevicesPage() {
                 >
                   <Wifi className="h-3.5 w-3.5" />
                   Connect IP:Port
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openTroubleshoot("cable")}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs font-medium text-amber-700 hover:bg-amber-500/20 dark:text-amber-400"
+                >
+                  <Wrench className="h-3.5 w-3.5" />
+                  Troubleshoot
                 </button>
               </div>
             </div>
@@ -677,11 +710,21 @@ export function DevicesPage() {
         open={qrOpen}
         onClose={() => setQrOpen(false)}
         onConnected={() => void refreshDevices(true)}
+        onTroubleshoot={(addr) => openTroubleshoot("wireless", addr ?? "")}
       />
       <WifiConnectModal
         open={wifiOpen}
         onClose={() => setWifiOpen(false)}
         onSuccess={() => void refreshDevices(true)}
+        onTroubleshoot={(addr) => openTroubleshoot("wireless", addr ?? "")}
+      />
+      <TroubleshootModal
+        open={troubleshootOpen}
+        onClose={() => setTroubleshootOpen(false)}
+        initialMode={troubleshootMode}
+        initialTarget={troubleshootTarget}
+        onOpenQr={() => setQrOpen(true)}
+        onDevicesChanged={() => void refreshDevices(true)}
       />
     </div>
   );

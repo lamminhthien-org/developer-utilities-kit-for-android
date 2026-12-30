@@ -1,5 +1,32 @@
 # Release Notes — Developer Utilities Kit for Android
 
+## v0.6.0 — Connection Troubleshooter, Bundled ONNX OCR & Profiler Scroll Fix
+
+**Date:** 2026-12-31
+
+### Highlights
+
+- **Connection Troubleshooter (`src-tauri/src/adb/troubleshoot.rs`, `src/components/TroubleshootModal.tsx`, `src/pages/Devices.tsx`, `src/components/QrModal.tsx`, `src/components/WifiConnectModal.tsx`)**:
+  - Added a guided **Connection Troubleshooter** modal for both **wireless** and **USB cable** debugging issues.
+  - Added Tauri commands for `diagnose_connection`, `restart_adb_server`, and `reset_usb_tcpip` to inspect ADB server logs, mDNS services, TCP reachability, and reset USB/TCP-IP connections.
+  - Enriched `wifi_connect`, `wifi_pair`, and QR pairing error messages with actionable diagnostics and direct **Troubleshoot Connection** links.
+- **UI Inspector Bundled OCR & Vietnamese PP-OCRv6 (`src-tauri/src/ocr/mod.rs`, `src/pages/UiInspector.tsx`, `src/store/uiInspector.ts`)**:
+  - Bundled PaddleOCR/RapidOCR ONNX models (`ch_PP-OCRv5_det_mobile.onnx`, `latin_PP-OCRv5_rec_mobile.onnx`, `ppocrv5_latin_dict.txt`) with input mapping.
+  - Added Vietnamese PP-OCRv6 recognition model (`vi_PP-OCRv6_medium_rec.onnx.gz`, gzipped and auto-extracted on first use) and an OCR model switcher in the UI Inspector.
+- **Network Capture Updates (`src/pages/NetworkCapture.tsx`, `src-tauri/src/proxy/external.rs`, `src/components/Sidebar.tsx`)**:
+  - Improved external proxy capture handling and Network Capture UI refinements.
+- **Bug Fix — Performance & Jank Profiler Scroll (`src/pages/PerfProfiler.tsx`)**:
+  - Fixed vertical scrolling on the **Exit Info (Crash/ANR/LMK)** tab by adding `shrink-0` to the `overflow-hidden` table card inside the flex column container so records and expanded raw details are no longer clipped.
+- **Version Sync**:
+  - Bumped version to `0.6.0` across `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json`.
+
+### Verification
+
+- **Frontend build**: `npm run build` (`tsc && vite build`) passed in 1.19s.
+- **Rust unit tests**: `cargo test --manifest-path src-tauri/Cargo.toml` passed (97 passed, 0 failed).
+
+---
+
 ## v0.5.0 — UI Inspector Code, Docs & Test Generator
 
 **Date:** 2026-12-31

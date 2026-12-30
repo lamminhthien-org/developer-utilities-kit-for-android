@@ -241,16 +241,20 @@ pub async fn start_qr_watcher(
             Ok((ok, out)) => {
                 let lower = out.to_ascii_lowercase();
                 if !ok || lower.contains("failed") || lower.contains("error") {
-                    emit_pairing_event(
-                        &app,
-                        "error",
-                        if out.is_empty() {
-                            format!("Pairing failed for {pair_addr}")
-                        } else {
-                            out
-                        },
-                        Some(pair_addr),
-                    );
+                    let mut msg = if out.is_empty() {
+                        format!("Pairing failed for {pair_addr}")
+                    } else {
+                        out
+                    };
+                    let mut synthetic = crate::models::CommandResult {
+                        success: false,
+                        message: msg.clone(),
+                        stdout: msg.clone(),
+                        stderr: String::new(),
+                    };
+                    crate::adb::troubleshoot::enrich_adb_error(&mut synthetic);
+                    msg = synthetic.message;
+                    emit_pairing_event(&app, "error", msg, Some(pair_addr));
                     return;
                 }
             }

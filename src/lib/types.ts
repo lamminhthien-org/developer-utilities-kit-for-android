@@ -116,6 +116,31 @@ export interface WifiPairingEvent {
 }
 
 // ============================================================
+// Connection Troubleshooter
+// ============================================================
+
+export interface TroubleshootCheck {
+  id: string;
+  title: string;
+  status: "ok" | "warn" | "error" | "info" | string;
+  detail: string;
+  hint: string | null;
+  action: "restart_adb" | "enable_tcpip" | "open_qr" | "copy_log" | string | null;
+}
+
+export interface TroubleshootReport {
+  mode: "wireless" | "cable" | string;
+  target: string | null;
+  adbVersion: string | null;
+  logPath: string | null;
+  recentErrors: string[];
+  mdnsServices: MdnsService[];
+  tcpReachable: boolean | null;
+  checks: TroubleshootCheck[];
+  logTail: string[];
+}
+
+// ============================================================
 // Scrcpy
 // ============================================================
 
@@ -543,6 +568,63 @@ export interface UiSnapshot {
 export interface UiDebugFlags {
   layoutBounds: boolean;
   overdraw: "false" | "show" | "show_deuteranomaly" | string;
+}
+
+export interface OcrTextBox {
+  id: string;
+  text: string;
+  confidence: number;
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  width: number;
+  height: number;
+  centerX: number;
+  centerY: number;
+  normX: number;
+  normY: number;
+}
+
+export interface OcrDetectionResult {
+  boxes: OcrTextBox[];
+  width: number;
+  height: number;
+  elapsedMs: number;
+  modelId: "latin" | "vietnamese" | string;
+  modelName: string;
+}
+
+export interface OcrModelInfo {
+  id: "latin" | "vietnamese" | string;
+  label: string;
+  ready: boolean;
+  loaded: boolean;
+  recSizeBytes: number;
+}
+
+export interface OcrStatus {
+  ready: boolean;
+  loaded: boolean;
+  modelName: string;
+  modelDir: string | null;
+  detSizeBytes: number;
+  recSizeBytes: number;
+  models: OcrModelInfo[];
+  message: string;
+}
+
+export interface InputMappingEntry {
+  id: string;
+  label: string;
+  source: "ocr" | "manual";
+  x: number;
+  y: number;
+  normX: number;
+  normY: number;
+  screenWidth: number;
+  screenHeight: number;
+  confidence?: number;
 }
 
 // ============================================================

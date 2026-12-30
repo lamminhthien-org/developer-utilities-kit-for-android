@@ -4,6 +4,7 @@ pub mod env_check;
 pub mod event_log;
 pub mod macro_engine;
 pub mod models;
+pub mod ocr;
 pub mod proxy;
 pub mod scrcpy;
 
@@ -37,6 +38,10 @@ pub fn run() {
             commands::list_mdns_services,
             commands::start_wifi_qr_watcher,
             commands::stop_wifi_qr_watcher,
+            // Connection Troubleshooter
+            commands::restart_adb_server,
+            commands::diagnose_connection,
+            commands::reset_usb_tcpip,
             // Display / Keys / Media
             commands::get_display_info,
             commands::set_resolution,
@@ -131,6 +136,9 @@ pub fn run() {
             commands::get_ui_debug_flags,
             commands::set_layout_bounds,
             commands::set_gpu_overdraw,
+            // Bundled PaddleOCR / RapidOCR (ONNX)
+            commands::get_ocr_status,
+            commands::run_ocr_on_snapshot,
             // App Permissions & AppOps
             commands::get_app_permissions,
             commands::set_runtime_permission,

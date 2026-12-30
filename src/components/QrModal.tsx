@@ -5,6 +5,7 @@ import {
   Loader2,
   QrCode,
   RefreshCw,
+  Wrench,
   X,
   XCircle,
 } from "lucide-react";
@@ -16,6 +17,7 @@ interface QrModalProps {
   open: boolean;
   onClose: () => void;
   onConnected?: () => void;
+  onTroubleshoot?: (target?: string) => void;
 }
 
 const STAGE_STYLES: Record<string, { label: string; className: string }> = {
@@ -46,7 +48,12 @@ const STAGE_STYLES: Record<string, { label: string; className: string }> = {
   },
 };
 
-export function QrModal({ open, onClose, onConnected }: QrModalProps) {
+export function QrModal({
+  open,
+  onClose,
+  onConnected,
+  onTroubleshoot,
+}: QrModalProps) {
   const addToast = useUiStore((s) => s.addToast);
   const [payload, setPayload] = useState<WifiQrPayload | null>(null);
   const [loading, setLoading] = useState(false);
@@ -198,6 +205,20 @@ export function QrModal({ open, onClose, onConnected }: QrModalProps) {
               {event.message}
               {event.address ? ` (${event.address})` : ""}
             </p>
+
+            {event.stage === "error" && onTroubleshoot && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onTroubleshoot(event.address ?? undefined);
+                }}
+                className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-amber-500/15 px-3 py-1 text-[11px] font-medium text-amber-800 hover:bg-amber-500/25 dark:text-amber-300"
+              >
+                <Wrench className="h-3 w-3" />
+                Troubleshoot Connection
+              </button>
+            )}
           </div>
 
           {/* Credentials */}

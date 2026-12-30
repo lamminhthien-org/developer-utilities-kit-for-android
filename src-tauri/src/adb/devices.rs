@@ -364,6 +364,9 @@ fn is_wifi_pair_success(result: &CommandResult) -> bool {
 pub async fn wifi_connect(adb_bin: &str, address: &str) -> Result<CommandResult, String> {
     let mut res = run_adb(adb_bin, &["connect", address]).await?;
     res.success = is_wifi_connect_success(&res);
+    if !res.success {
+        crate::adb::troubleshoot::enrich_adb_error(&mut res);
+    }
     Ok(res)
 }
 
@@ -378,6 +381,9 @@ pub async fn wifi_pair(
 ) -> Result<CommandResult, String> {
     let mut res = run_adb(adb_bin, &["pair", address, code]).await?;
     res.success = is_wifi_pair_success(&res);
+    if !res.success {
+        crate::adb::troubleshoot::enrich_adb_error(&mut res);
+    }
     Ok(res)
 }
 

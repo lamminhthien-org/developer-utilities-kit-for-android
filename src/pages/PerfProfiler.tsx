@@ -650,7 +650,7 @@ export function PerfProfilerPage() {
 
       {/* Tab 2: Exit Info */}
       {tab === "exit" && (
-        <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/60">
+        <div className="shrink-0 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/60">
           <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-2.5 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
             <span>
               {exitInfos.length} exit record{exitInfos.length === 1 ? "" : "s"}

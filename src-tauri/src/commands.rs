@@ -106,6 +106,34 @@ pub async fn stop_wifi_qr_watcher(state: State<'_, AppState>) -> Result<(), Stri
     Ok(())
 }
 
+// ---------------- Connection Troubleshooter ----------------
+
+#[tauri::command]
+pub async fn restart_adb_server(state: State<'_, AppState>) -> Result<CommandResult, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::troubleshoot::restart_adb_server(&adb_bin).await
+}
+
+#[tauri::command]
+pub async fn diagnose_connection(
+    state: State<'_, AppState>,
+    mode: String,
+    target: Option<String>,
+) -> Result<TroubleshootReport, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::troubleshoot::diagnose_connection(&adb_bin, &mode, target.as_deref()).await
+}
+
+#[tauri::command]
+pub async fn reset_usb_tcpip(
+    state: State<'_, AppState>,
+    serial: String,
+    port: Option<u16>,
+) -> Result<CommandResult, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    adb::troubleshoot::reset_usb_tcpip(&adb_bin, &serial, port.unwrap_or(5555)).await
+}
+
 // ---------------- Display, Keys & Media ----------------
 
 #[tauri::command]
@@ -1282,4 +1310,26 @@ pub async fn set_dev_toggle(
 ) -> Result<CommandResult, String> {
     let adb_bin = adb::client::get_adb_path(&state).await?;
     adb::power_dev::set_dev_toggle(&adb_bin, &serial, &key, enabled).await
+}
+
+// ============================================================
+// Bundled PaddleOCR / RapidOCR (ONNX)
+// ============================================================
+
+#[tauri::command]
+pub async fn get_ocr_status(app: tauri::AppHandle) -> Result<crate::ocr::OcrStatus, String> {
+    Ok(crate::ocr::get_status(Some(&app)))
+}
+
+#[tauri::command]
+pub async fn run_ocr_on_snapshot(
+    app: tauri::AppHandle,
+    image_data_url: String,
+    model: Option<String>,
+) -> Result<crate::ocr::OcrDetectionResult, String> {
+    tokio::task::spawn_blocking(move || {
+        crate::ocr::run_ocr_on_data_url(Some(&app), &image_data_url, model.as_deref())
+    })
+    .await
+    .map_err(|e| format!("OCR task failed: {e}"))?
 }
