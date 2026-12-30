@@ -1,6 +1,6 @@
 [package]
 name = "developer-utilities-kit-for-android"
-version = "0.1.0"
+version = "0.2.0"
 description = "Lightweight cross-platform Android Debug toolkit built with Tauri v2"
 authors = ["Developer Utilities Kit for Android"]
 edition = "2021"
