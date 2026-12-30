@@ -38,6 +38,31 @@
 
 ---
 
+## External Proxy Presets, `mitmproxy` Integration & ADB CA Cert Push
+
+**Date:** 2026-12-30
+
+### Highlights
+
+- **External Proxy Presets (`Proxyman`, `Charles`, `mitmproxy`)**:
+  - Added one-click device proxy presets for **Proxyman (`:9090`)**, **Charles (`:8888`)**, and **mitmproxy (`:8080`)** with local installation detection badges.
+  - Auto-targets `10.0.2.2:<port>` on emulators or `<LAN-IP>:<port>` on physical Wi-Fi devices.
+- **`mitmproxy` (`mitmdump`) Live Flow Integration (`src-tauri/src/proxy/external.rs`)**:
+  - Added **Start / Stop mitmproxy** controls to launch `mitmdump` and stream decrypted HTTP/HTTPS flows directly into the **Net Capture** table via `proxy-entry-event`.
+  - Gracefully reports installation hints (`brew install mitmproxy`) when `mitmdump` is not installed.
+- **Push CA Certificate via ADB**:
+  - Added **Push CA Cert (ADB)** (native file picker for `.pem` / `.crt` / `.cer` / `.der`) and a quick **Use mitmproxy CA** button when `~/.mitmproxy/mitmproxy-ca-cert.pem` is present.
+  - Pushes the certificate to `/sdcard/Download/` and opens Android's certificate installer screen (`android.credentials.INSTALL` with fallback to `android.settings.SECURITY_SETTINGS`).
+
+### Verification
+
+- **Frontend build**: `npm run build` (`tsc && vite build`) passed.
+- **Rust unit tests**: `cargo test --manifest-path src-tauri/Cargo.toml` — **45 passed, 0 failed** (including 2 new `proxy::external::tests::*` tests).
+- **Live decryption test**: Verified `mitmdump` (`12.3.2`) decrypting HTTPS `POST` JSON requests from a debug app on `emulator-5554` (Android 17) after installing the user CA certificate (endpoints and app identifiers redacted in screenshot/notes).
+- **Screenshot**: Added [docs/screenshots/ui_15_net_capture_mitmproxy.png](docs/screenshots/ui_15_net_capture_mitmproxy.png) (using redacted sample data).
+
+---
+
 ## Built-in Network Capture Proxy & Live YouTube E2E Test
 
 **Date:** 2026-12-30

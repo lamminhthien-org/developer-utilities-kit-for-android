@@ -99,6 +99,10 @@ pub fn run() {
             commands::stop_proxy_server,
             commands::get_proxy_entries,
             commands::clear_proxy_entries,
+            commands::detect_external_proxy_tools,
+            commands::push_ca_cert_to_device,
+            commands::start_mitmproxy_capture,
+            commands::stop_mitmproxy_capture,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

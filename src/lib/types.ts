@@ -325,6 +325,16 @@ export interface ProxyStatus {
   capturedCount: number;
 }
 
+export interface ExternalProxyTools {
+  mitmproxyInstalled: boolean;
+  mitmdumpPath: string | null;
+  mitmproxyCertPath: string | null;
+  proxymanInstalled: boolean;
+  charlesInstalled: boolean;
+  mitmproxyRunning: boolean;
+  mitmproxyPort: number | null;
+}
+
 export interface ProxyCaptureEntry {
   id: string;
   timestamp: string;

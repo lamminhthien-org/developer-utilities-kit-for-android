@@ -427,6 +427,18 @@ pub struct ProxyStatus {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ExternalProxyTools {
+    pub mitmproxy_installed: bool,
+    pub mitmdump_path: Option<String>,
+    pub mitmproxy_cert_path: Option<String>,
+    pub proxyman_installed: bool,
+    pub charles_installed: bool,
+    pub mitmproxy_running: bool,
+    pub mitmproxy_port: Option<u16>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProxyCaptureEntry {
     pub id: String,
     pub timestamp: String,
@@ -474,6 +486,8 @@ pub struct AppState {
     pub prev_cpu_samples: Arc<Mutex<HashMap<String, CpuSample>>>,
     pub proxy_runtime: Arc<Mutex<Option<crate::proxy::ProxyRuntime>>>,
     pub proxy_entries: Arc<Mutex<std::collections::VecDeque<ProxyCaptureEntry>>>,
+    pub mitm_stop_tx: Arc<Mutex<Option<watch::Sender<bool>>>>,
+    pub mitm_port: Arc<Mutex<Option<u16>>>,
 }
 
 impl Default for AppState {
@@ -490,6 +504,8 @@ impl Default for AppState {
             prev_cpu_samples: Arc::new(Mutex::new(HashMap::new())),
             proxy_runtime: Arc::new(Mutex::new(None)),
             proxy_entries: Arc::new(Mutex::new(std::collections::VecDeque::new())),
+            mitm_stop_tx: Arc::new(Mutex::new(None)),
+            mitm_port: Arc::new(Mutex::new(None)),
         }
     }
 }

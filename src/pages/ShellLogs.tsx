@@ -4,6 +4,8 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Filter,
+  FilterX,
   Play,
   ScrollText,
   Search,
@@ -11,6 +13,7 @@ import {
   Square,
   Terminal,
   Trash2,
+  X,
 } from "lucide-react";
 import { AppSelector } from "../components/AppSelector";
 import { api } from "../lib/tauri";
@@ -208,13 +211,108 @@ export function ShellLogsPage() {
   const [levelFilter, setLevelFilter] = useState<LevelFilter>("ALL");
   const [minSeverityMode, setMinSeverityMode] = useState(false);
   const [search, setSearch] = useState("");
+  const [excludedTerms, setExcludedTerms] = useState<string[]>([]);
+  const [selectionMenu, setSelectionMenu] = useState<{
+    text: string;
+    top: number;
+    left: number;
+    placeBelow: boolean;
+  } | null>(null);
   const [streaming, setStreaming] = useState(false);
   const [autoScroll, setAutoScroll] = useState(true);
   const [logs, setLogs] = useState<LogcatEntry[]>([]);
   const logEndRef = useRef<HTMLDivElement | null>(null);
+  const logListRef = useRef<HTMLDivElement | null>(null);
+  const selectionMenuRef = useRef<HTMLDivElement | null>(null);
   const prevTargetPackageRef = useRef<string | null>(targetPackage);
   const streamingRef = useRef(streaming);
   streamingRef.current = streaming;
+
+  const updateSelectionMenu = useCallback(() => {
+    const selection = window.getSelection();
+    const container = logListRef.current;
+    if (!selection || selection.isCollapsed || !container) {
+      setSelectionMenu(null);
+      return;
+    }
+
+    const anchorNode = selection.anchorNode;
+    const focusNode = selection.focusNode;
+    if (
+      !anchorNode ||
+      !focusNode ||
+      !container.contains(anchorNode) ||
+      !container.contains(focusNode)
+    ) {
+      setSelectionMenu(null);
+      return;
+    }
+
+    const text = selection.toString().split(/\r?\n/)[0].trim();
+    if (!text) {
+      setSelectionMenu(null);
+      return;
+    }
+
+    if (selection.rangeCount === 0) {
+      setSelectionMenu(null);
+      return;
+    }
+
+    const rect = selection.getRangeAt(0).getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+      setSelectionMenu(null);
+      return;
+    }
+
+    const placeBelow = rect.top < 56;
+    const rawCenter = rect.left + rect.width / 2;
+    const left = Math.min(Math.max(rawCenter, 120), window.innerWidth - 120);
+    const top = placeBelow ? rect.bottom + 8 : rect.top - 8;
+
+    setSelectionMenu({ text, top, left, placeBelow });
+  }, []);
+
+  useEffect(() => {
+    if (tab !== "logcat") {
+      setSelectionMenu(null);
+      return;
+    }
+
+    const handleMouseDown = (e: MouseEvent) => {
+      if (selectionMenuRef.current?.contains(e.target as Node)) return;
+      setSelectionMenu(null);
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSelectionMenu(null);
+      }
+    };
+    const handleResize = () => setSelectionMenu(null);
+
+    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("resize", handleResize);
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, [tab]);
+
+  const handleFilterBySelection = useCallback((text: string) => {
+    setSearch(text);
+    setSelectionMenu(null);
+    window.getSelection()?.removeAllRanges();
+  }, []);
+
+  const handleExcludeSelection = useCallback((text: string) => {
+    setExcludedTerms((prev) =>
+      prev.some((t) => t.toLowerCase() === text.toLowerCase()) ? prev : [...prev, text],
+    );
+    setSelectionMenu(null);
+    window.getSelection()?.removeAllRanges();
+  }, []);
 
   useEffect(() => {
     if (prevTargetPackageRef.current === targetPackage) return;
@@ -413,6 +511,7 @@ export function ShellLogsPage() {
 
   const filteredLogs = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const excludes = excludedTerms.map((t) => t.toLowerCase());
     return logs.filter((l) => {
       if (crashesOnly && !l.isCrash) return false;
       if (levelFilter !== "ALL") {
@@ -431,9 +530,17 @@ export function ShellLogsPage() {
           (l.pid ?? "").includes(q);
         if (!hit) return false;
       }
+      if (excludes.length > 0) {
+        const tagLower = l.tag.toLowerCase();
+        const msgLower = l.message.toLowerCase();
+        const pid = l.pid ?? "";
+        if (excludes.some((t) => tagLower.includes(t) || msgLower.includes(t) || pid.includes(t))) {
+          return false;
+        }
+      }
       return true;
     });
-  }, [logs, crashesOnly, levelFilter, minSeverityMode, search]);
+  }, [logs, crashesOnly, levelFilter, minSeverityMode, search, excludedTerms]);
 
   return (
     <div className="mx-auto flex h-full max-w-6xl flex-col gap-4 p-6">
@@ -746,8 +853,18 @@ export function ShellLogsPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search tag, message, or PID…"
-                className="w-full rounded-lg border border-zinc-200 bg-white py-1.5 pl-8 pr-2.5 text-xs text-zinc-800 outline-none focus:border-emerald-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+                className="w-full rounded-lg border border-zinc-200 bg-white py-1.5 pl-8 pr-7 text-xs text-zinc-800 outline-none focus:border-emerald-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
               />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  title="Clear search filter"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-1 rounded-lg border border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
@@ -825,6 +942,40 @@ export function ShellLogsPage() {
             </label>
           </div>
 
+          {/* Excluded Terms */}
+          {excludedTerms.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="text-zinc-500 dark:text-zinc-400">Excluded:</span>
+              {excludedTerms.map((term) => (
+                <span
+                  key={term}
+                  className="inline-flex max-w-[240px] items-center gap-1 rounded-md border border-red-500/30 bg-red-500/10 px-2 py-0.5 font-mono text-[10px] text-red-700 dark:text-red-300"
+                >
+                  <span className="truncate" title={term}>
+                    {term}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExcludedTerms((prev) => prev.filter((t) => t !== term))
+                    }
+                    title={`Remove exclude filter "${term}"`}
+                    className="shrink-0 rounded p-0.5 hover:bg-red-500/20"
+                  >
+                    <X className="h-2.5 w-2.5" />
+                  </button>
+                </span>
+              ))}
+              <button
+                type="button"
+                onClick={() => setExcludedTerms([])}
+                className="text-[10px] font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+              >
+                Clear all
+              </button>
+            </div>
+          )}
+
           {/* Logcat Output */}
           <div className="flex min-h-[360px] flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-zinc-950 font-mono text-[11px] text-zinc-200 dark:border-zinc-800">
             <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900/90 px-4 py-2 text-[10px] text-zinc-400">
@@ -836,7 +987,15 @@ export function ShellLogsPage() {
                 {streaming ? "● LIVE" : "○ IDLE"}
               </span>
             </div>
-            <div className="flex-1 overflow-y-auto">
+            <div
+              ref={logListRef}
+              onMouseUp={updateSelectionMenu}
+              onKeyUp={updateSelectionMenu}
+              onScroll={() => {
+                if (selectionMenu) setSelectionMenu(null);
+              }}
+              className="flex-1 overflow-y-auto"
+            >
               {filteredLogs.length === 0 ? (
                 <div className="p-6 text-center font-sans text-xs text-zinc-500">
                   No log entries yet. Click <strong className="text-zinc-300">Start</strong> to stream live logcat or{" "}
@@ -891,6 +1050,37 @@ export function ShellLogsPage() {
               )}
             </div>
           </div>
+
+          {selectionMenu && (
+            <div
+              ref={selectionMenuRef}
+              style={{ top: selectionMenu.top, left: selectionMenu.left }}
+              className={`fixed z-50 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 p-1 shadow-xl ${
+                selectionMenu.placeBelow ? "" : "-translate-y-full"
+              }`}
+            >
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => handleFilterBySelection(selectionMenu.text)}
+                title={`Filter logs containing "${selectionMenu.text}"`}
+                className="inline-flex max-w-[200px] items-center gap-1.5 rounded-md bg-emerald-500 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-600"
+              >
+                <Filter className="h-3 w-3 shrink-0" />
+                <span className="truncate">Filter</span>
+              </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => handleExcludeSelection(selectionMenu.text)}
+                title={`Exclude logs containing "${selectionMenu.text}"`}
+                className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2 py-1 text-[11px] font-medium text-zinc-200 hover:border-red-500/60 hover:bg-red-500/20 hover:text-red-300"
+              >
+                <FilterX className="h-3 w-3 shrink-0" />
+                Exclude
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

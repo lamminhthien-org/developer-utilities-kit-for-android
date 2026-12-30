@@ -656,3 +656,45 @@ pub async fn clear_proxy_entries(state: State<'_, AppState>) -> Result<(), Strin
     guard.clear();
     Ok(())
 }
+
+#[tauri::command]
+pub async fn detect_external_proxy_tools(
+    state: State<'_, AppState>,
+) -> Result<crate::models::ExternalProxyTools, String> {
+    Ok(crate::proxy::external::detect_external_proxy_tools(state.mitm_port.clone()).await)
+}
+
+#[tauri::command]
+pub async fn push_ca_cert_to_device(
+    state: State<'_, AppState>,
+    serial: String,
+    cert_path: String,
+) -> Result<CommandResult, String> {
+    let adb_bin = adb::client::get_adb_path(&state).await?;
+    crate::proxy::external::push_ca_cert_to_device(&adb_bin, &serial, &cert_path).await
+}
+
+#[tauri::command]
+pub async fn start_mitmproxy_capture(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    port: u16,
+) -> Result<crate::models::ExternalProxyTools, String> {
+    crate::proxy::external::start_mitmproxy_capture(
+        app,
+        state.proxy_entries.clone(),
+        state.mitm_stop_tx.clone(),
+        state.mitm_port.clone(),
+        port,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn stop_mitmproxy_capture(state: State<'_, AppState>) -> Result<(), String> {
+    crate::proxy::external::stop_mitmproxy_capture(
+        state.mitm_stop_tx.clone(),
+        state.mitm_port.clone(),
+    )
+    .await
+}

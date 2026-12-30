@@ -24,9 +24,9 @@ Lightweight, cross-platform Android Debug toolkit built with **Tauri v2**, **Rus
 | --- | --- |
 | ![Resource Monitor](docs/screenshots/ui_11_monitor.png) | ![Interactive Shell](docs/screenshots/ui_12_shell.png) |
 
-| Logcat & Crash Logs | Network Capture (Built-in Proxy) |
+| Logcat & Crash Logs | Network Capture (Built-in Proxy & mitmproxy) |
 | --- | --- |
-| ![Logcat & Crash Logs](docs/screenshots/ui_13_logcat_crashes.png) | ![Network Capture](docs/screenshots/ui_14_net_capture.png) |
+| ![Logcat & Crash Logs](docs/screenshots/ui_13_logcat_crashes.png) | ![Network Capture](docs/screenshots/ui_15_net_capture_mitmproxy.png) |
 
 ### Screen Simulator — Real Device Testing (YouTube)
 

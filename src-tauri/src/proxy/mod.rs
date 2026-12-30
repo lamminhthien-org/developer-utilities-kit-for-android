@@ -1,3 +1,5 @@
+pub mod external;
+
 use std::collections::{HashMap, VecDeque};
 use std::net::UdpSocket;
 use std::sync::Arc;

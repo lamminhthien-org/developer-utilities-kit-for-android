@@ -18,6 +18,7 @@ import type {
   MdnsService,
   MetroStatus,
   NetworkState,
+  ExternalProxyTools,
   ProxyCaptureEntry,
   ProxyStatus,
   RnLogEntry,
@@ -211,6 +212,13 @@ export const api = {
   stopProxyServer: () => invoke<void>("stop_proxy_server"),
   getProxyEntries: () => invoke<ProxyCaptureEntry[]>("get_proxy_entries"),
   clearProxyEntries: () => invoke<void>("clear_proxy_entries"),
+  detectExternalProxyTools: () =>
+    invoke<ExternalProxyTools>("detect_external_proxy_tools"),
+  pushCaCertToDevice: (serial: string, certPath: string) =>
+    invoke<CommandResult>("push_ca_cert_to_device", { serial, certPath }),
+  startMitmproxyCapture: (port: number) =>
+    invoke<ExternalProxyTools>("start_mitmproxy_capture", { port }),
+  stopMitmproxyCapture: () => invoke<void>("stop_mitmproxy_capture"),
 
   // Events
   onDevicesChanged: (cb: (devices: DeviceInfo[]) => void): Promise<UnlistenFn> =>

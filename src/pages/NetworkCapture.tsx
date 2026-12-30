@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import {
   Check,
   ChevronDown,
   ChevronUp,
   Copy,
   Download,
+  FileKey2,
   Info,
   Loader2,
   Lock,
   Play,
   Radio,
+  RefreshCw,
   Search,
   Square,
   Trash2,
@@ -17,8 +20,14 @@ import {
   Wifi,
   X,
 } from "lucide-react";
+import { AppSelector } from "../components/AppSelector";
 import { api } from "../lib/tauri";
-import type { ProxyCaptureEntry, ProxyStatus } from "../lib/types";
+import type {
+  AppPackage,
+  ExternalProxyTools,
+  ProxyCaptureEntry,
+  ProxyStatus,
+} from "../lib/types";
 import { useDevicesStore } from "../store/devices";
 import { formatError, useUiStore } from "../store/ui";
 
@@ -82,14 +91,24 @@ function prettyBody(raw: string | null): string {
 export function NetworkCapturePage() {
   const activeSerial = useDevicesStore((s) => s.activeSerial);
   const devices = useDevicesStore((s) => s.devices);
+  const targetPackage = useUiStore((s) => s.targetPackage);
+  const setTargetPackage = useUiStore((s) => s.setTargetPackage);
   const addToast = useUiStore((s) => s.addToast);
 
   const activeDevice = devices.find((d) => d.serial === activeSerial) ?? null;
   const isEmulator = activeDevice?.transport === "emulator" || Boolean(activeSerial?.startsWith("emulator-"));
 
+  const [apps, setApps] = useState<AppPackage[]>([]);
+  const [includeSystem, setIncludeSystem] = useState(true);
+  const [loadingApps, setLoadingApps] = useState(false);
+  const [appActionBusy, setAppActionBusy] = useState(false);
+
   const [status, setStatus] = useState<ProxyStatus | null>(null);
+  const [extTools, setExtTools] = useState<ExternalProxyTools | null>(null);
   const [portInput, setPortInput] = useState("8888");
   const [busy, setBusy] = useState(false);
+  const [mitmBusy, setMitmBusy] = useState(false);
+  const [certBusy, setCertBusy] = useState(false);
   const [deviceProxyBusy, setDeviceProxyBusy] = useState(false);
   const [deviceProxy, setDeviceProxy] = useState<string | null>(null);
 
@@ -103,13 +122,93 @@ export function NetworkCapturePage() {
   const [showGuide, setShowGuide] = useState(false);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
 
+  const loadApps = useCallback(async () => {
+    if (!activeSerial) {
+      setApps([]);
+      return;
+    }
+    setLoadingApps(true);
+    try {
+      const list = await api.listApps(activeSerial, includeSystem);
+      setApps(list);
+    } catch {
+      // silent if offline
+    } finally {
+      setLoadingApps(false);
+    }
+  }, [activeSerial, includeSystem]);
+
+  useEffect(() => {
+    void loadApps();
+  }, [loadApps]);
+
+  const handleLaunchTargetApp = async () => {
+    if (!activeSerial || !targetPackage) return;
+    setAppActionBusy(true);
+    try {
+      const res = await api.launchAppPackage(activeSerial, targetPackage);
+      if (res.success) {
+        addToast({
+          kind: "success",
+          title: "App launched",
+          message: `Opened ${targetPackage}.`,
+        });
+      } else {
+        addToast({
+          kind: "error",
+          title: "Failed to launch app",
+          message: res.message || res.stderr,
+        });
+      }
+    } catch (err) {
+      addToast({
+        kind: "error",
+        title: "Failed to launch app",
+        message: formatError(err),
+      });
+    } finally {
+      setAppActionBusy(false);
+    }
+  };
+
+  const handleForceStopTargetApp = async () => {
+    if (!activeSerial || !targetPackage) return;
+    setAppActionBusy(true);
+    try {
+      const res = await api.forceStopApp(activeSerial, targetPackage);
+      if (res.success) {
+        addToast({
+          kind: "info",
+          title: "App stopped",
+          message: `Force-stopped ${targetPackage}.`,
+        });
+      } else {
+        addToast({
+          kind: "error",
+          title: "Failed to stop app",
+          message: res.message || res.stderr,
+        });
+      }
+    } catch (err) {
+      addToast({
+        kind: "error",
+        title: "Failed to stop app",
+        message: formatError(err),
+      });
+    } finally {
+      setAppActionBusy(false);
+    }
+  };
+
   const refreshState = useCallback(async () => {
     try {
-      const [st, list] = await Promise.all([
+      const [st, list, tools] = await Promise.all([
         api.getProxyStatus(),
         api.getProxyEntries(),
+        api.detectExternalProxyTools(),
       ]);
       setStatus(st);
+      setExtTools(tools);
       if (st.running) {
         setPortInput(String(st.port));
       }
@@ -322,6 +421,93 @@ export function NetworkCapturePage() {
     }
   };
 
+  const presetTarget = (port: number) =>
+    isEmulator ? `10.0.2.2:${port}` : `${status?.lanIp ?? "127.0.0.1"}:${port}`;
+
+  const handleToggleMitmproxy = async () => {
+    setMitmBusy(true);
+    try {
+      if (extTools?.mitmproxyRunning) {
+        await api.stopMitmproxyCapture();
+        setExtTools((prev) =>
+          prev ? { ...prev, mitmproxyRunning: false, mitmproxyPort: null } : prev,
+        );
+        addToast({
+          kind: "info",
+          title: "mitmproxy stopped",
+          message: "Stopped mitmdump capture process.",
+        });
+      } else {
+        const port = 8080;
+        const tools = await api.startMitmproxyCapture(port);
+        setExtTools(tools);
+        addToast({
+          kind: "success",
+          title: "mitmproxy running",
+          message: `Listening on :${port}. Click the mitmproxy preset to route your device.`,
+        });
+      }
+    } catch (err) {
+      addToast({
+        kind: "error",
+        title: "mitmproxy unavailable",
+        message: formatError(err),
+      });
+    } finally {
+      setMitmBusy(false);
+    }
+  };
+
+  const handlePushCaCert = async (defaultPath?: string | null) => {
+    if (!activeSerial) {
+      addToast({
+        kind: "warning",
+        title: "No active device",
+        message: "Select an Android device before pushing a certificate.",
+      });
+      return;
+    }
+
+    let certPath = defaultPath ?? null;
+    if (!certPath) {
+      const selected = await openDialog({
+        multiple: false,
+        title: "Select CA Certificate (Proxyman / Charles / mitmproxy)",
+        filters: [
+          { name: "CA Certificates", extensions: ["pem", "crt", "cer", "der"] },
+        ],
+      });
+      if (!selected || Array.isArray(selected)) return;
+      certPath = selected;
+    }
+
+    setCertBusy(true);
+    try {
+      const res = await api.pushCaCertToDevice(activeSerial, certPath);
+      if (res.success) {
+        addToast({
+          kind: "success",
+          title: "CA certificate pushed",
+          message: res.message,
+        });
+      } else {
+        addToast({
+          kind: "error",
+          title: "Failed to push certificate",
+          message: res.message || res.stderr,
+        });
+      }
+    } catch (err) {
+      addToast({
+        kind: "error",
+        title: "Failed to push certificate",
+        message: formatError(err),
+      });
+    } finally {
+      setCertBusy(false);
+    }
+  };
+
   const filteredEntries = useMemo(() => {
     const q = search.trim().toLowerCase();
     return [...entries].reverse().filter((e) => {
@@ -419,6 +605,74 @@ export function NetworkCapturePage() {
         </div>
       </div>
 
+      {/* Target App Selector */}
+      <div className="flex flex-col gap-1.5 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900/70">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex min-w-[260px] flex-1 items-center gap-2">
+            <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              Target App
+            </span>
+            <AppSelector
+              apps={apps}
+              value={targetPackage}
+              onChange={setTargetPackage}
+              disabled={!activeSerial || loadingApps}
+              allLabel="— All Device Traffic —"
+              className="w-full"
+            />
+          </div>
+
+          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+            <input
+              type="checkbox"
+              checked={includeSystem}
+              onChange={(e) => setIncludeSystem(e.target.checked)}
+              className="rounded border-zinc-300 text-emerald-500 focus:ring-emerald-500"
+            />
+            System apps
+          </label>
+
+          <button
+            type="button"
+            disabled={!activeSerial || loadingApps}
+            onClick={() => void loadApps()}
+            title="Refresh installed apps"
+            className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loadingApps ? "animate-spin" : ""}`} />
+          </button>
+
+          {targetPackage && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={!activeSerial || appActionBusy}
+                onClick={() => void handleLaunchTargetApp()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-500/20 disabled:opacity-50 dark:text-emerald-400"
+              >
+                <Play className="h-3 w-3 fill-current" />
+                Launch
+              </button>
+              <button
+                type="button"
+                disabled={!activeSerial || appActionBusy}
+                onClick={() => void handleForceStopTargetApp()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+              >
+                <Square className="h-3 w-3 fill-current" />
+                Stop
+              </button>
+            </div>
+          )}
+        </div>
+
+        {targetPackage && (
+          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+            Android&apos;s global HTTP proxy routes all device traffic through the proxy — strict per-app filtering isn&apos;t supported without a VPN/root helper. Use <span className="font-medium text-zinc-700 dark:text-zinc-300">Stop</span> and <span className="font-medium text-zinc-700 dark:text-zinc-300">Launch</span> to capture a fresh session for <code className="font-mono text-zinc-700 dark:text-zinc-300">{targetPackage}</code>.
+          </p>
+        )}
+      </div>
+
       {/* Device Proxy & Info Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900/70">
         <div className="flex flex-wrap items-center gap-3 text-xs">
@@ -473,6 +727,112 @@ export function NetworkCapturePage() {
             HTTPS Note
             {showGuide ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
           </button>
+        </div>
+      </div>
+
+      {/* External Proxy Presets (Proxyman / Charles / mitmproxy) & CA Cert Push */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-900/70">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+            External Proxy:
+          </span>
+          <button
+            type="button"
+            disabled={!activeSerial || deviceProxyBusy}
+            onClick={() => void handleApplyDeviceProxy(presetTarget(9090), false)}
+            title="Route device to Proxyman on port 9090"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                extTools?.proxymanInstalled ? "bg-emerald-500" : "bg-zinc-400"
+              }`}
+            />
+            Proxyman (:9090)
+          </button>
+          <button
+            type="button"
+            disabled={!activeSerial || deviceProxyBusy}
+            onClick={() => void handleApplyDeviceProxy(presetTarget(8888), false)}
+            title="Route device to Charles Proxy on port 8888"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                extTools?.charlesInstalled ? "bg-emerald-500" : "bg-zinc-400"
+              }`}
+            />
+            Charles (:8888)
+          </button>
+          <button
+            type="button"
+            disabled={!activeSerial || deviceProxyBusy}
+            onClick={() => void handleApplyDeviceProxy(presetTarget(8080), false)}
+            title="Route device to mitmproxy on port 8080"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                extTools?.mitmproxyInstalled ? "bg-emerald-500" : "bg-zinc-400"
+              }`}
+            />
+            mitmproxy (:8080)
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={mitmBusy}
+            onClick={() => void handleToggleMitmproxy()}
+            title={
+              extTools?.mitmproxyInstalled
+                ? "Run mitmdump on :8080 and stream decrypted flows here"
+                : "Requires mitmproxy (brew install mitmproxy)"
+            }
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors disabled:opacity-50 ${
+              extTools?.mitmproxyRunning
+                ? "border-rose-500/40 bg-rose-500/10 text-rose-700 hover:bg-rose-500/20 dark:text-rose-400"
+                : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+            }`}
+          >
+            {mitmBusy ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : extTools?.mitmproxyRunning ? (
+              <Square className="h-3 w-3 fill-current" />
+            ) : (
+              <Play className="h-3 w-3 fill-current" />
+            )}
+            {extTools?.mitmproxyRunning
+              ? `Stop mitmproxy (:${extTools.mitmproxyPort ?? 8080})`
+              : "Start mitmproxy"}
+          </button>
+
+          <button
+            type="button"
+            disabled={!activeSerial || certBusy}
+            onClick={() => void handlePushCaCert(null)}
+            title="Push a Proxyman, Charles, or mitmproxy CA certificate (.pem/.crt/.cer) to /sdcard/Download and open Android's cert installer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-800 transition-colors hover:bg-amber-500/20 disabled:opacity-50 dark:text-amber-300"
+          >
+            {certBusy ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <FileKey2 className="h-3 w-3" />
+            )}
+            Push CA Cert (ADB)
+          </button>
+
+          {extTools?.mitmproxyCertPath && (
+            <button
+              type="button"
+              disabled={!activeSerial || certBusy}
+              onClick={() => void handlePushCaCert(extTools.mitmproxyCertPath)}
+              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+            >
+              Use mitmproxy CA
+            </button>
+          )}
         </div>
       </div>
 
