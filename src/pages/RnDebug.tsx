@@ -35,6 +35,47 @@ const LEVEL_STYLES: Record<string, string> = {
   F: "bg-rose-600/20 text-rose-700 dark:text-rose-400",
 };
 
+const LEVEL_META: Record<
+  string,
+  { label: string; description: string; activeClass: string }
+> = {
+  ALL: {
+    label: "All",
+    description: "Show logs from every severity level",
+    activeClass: "bg-emerald-500 text-white",
+  },
+  V: {
+    label: "Verbose",
+    description: "Verbose (V) — Most detailed tracing used during development",
+    activeClass: "bg-zinc-600 text-white",
+  },
+  D: {
+    label: "Debug",
+    description: "Debug (D) — Diagnostic details and state transitions",
+    activeClass: "bg-sky-500 text-white",
+  },
+  I: {
+    label: "Info",
+    description: "Info (I) — Normal lifecycle events and milestones",
+    activeClass: "bg-emerald-500 text-white",
+  },
+  W: {
+    label: "Warn",
+    description: "Warning (W) — Unexpected event, app continues normally",
+    activeClass: "bg-amber-500 text-white",
+  },
+  E: {
+    label: "Error",
+    description: "Error / Fatal (E/F) — Operation failure, exception, or crash",
+    activeClass: "bg-red-500 text-white",
+  },
+  F: {
+    label: "Fatal",
+    description: "Fatal (F) — Critical / assert-level crash condition",
+    activeClass: "bg-rose-600 text-white",
+  },
+};
+
 const ROW_TEXT_COLOR: Record<string, string> = {
   W: "text-amber-800 dark:text-amber-300",
   E: "text-red-700 dark:text-red-300",
@@ -341,6 +382,22 @@ export function RnDebugPage() {
     addToast({ kind: "success", title: "Exported debug JSON" }, 2200);
   };
 
+  const levelCounts = useMemo(() => {
+    const counts: Record<LogLevelFilter, number> = {
+      ALL: logs.length,
+      I: 0,
+      W: 0,
+      E: 0,
+    };
+    for (const entry of logs) {
+      const lvl = entry.level.toUpperCase();
+      if (lvl === "I") counts.I += 1;
+      else if (lvl === "W") counts.W += 1;
+      else if (lvl === "E" || lvl === "F") counts.E += 1;
+    }
+    return counts;
+  }, [logs]);
+
   const filteredLogs = useMemo(() => {
     const q = logSearch.trim().toLowerCase();
     return logs.filter((entry) => {
@@ -561,21 +618,38 @@ export function RnDebugPage() {
       {subTab === "console" && (
         <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/70">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-3 py-2.5 dark:border-zinc-800">
-            <div className="flex items-center gap-1">
-              {(["ALL", "I", "W", "E"] as LogLevelFilter[]).map((lvl) => (
-                <button
-                  key={lvl}
-                  type="button"
-                  onClick={() => setLevelFilter(lvl)}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                    levelFilter === lvl
-                      ? "bg-emerald-500 text-white"
-                      : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700"
-                  }`}
-                >
-                  {lvl}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-1">
+              {(["ALL", "I", "W", "E"] as LogLevelFilter[]).map((lvl) => {
+                const meta = LEVEL_META[lvl];
+                const count = levelCounts[lvl];
+                const active = levelFilter === lvl;
+                return (
+                  <button
+                    key={lvl}
+                    type="button"
+                    title={meta.description}
+                    onClick={() => setLevelFilter(lvl)}
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                      active
+                        ? meta.activeClass
+                        : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700"
+                    }`}
+                  >
+                    <span>{meta.label}</span>
+                    {lvl !== "ALL" && count > 0 && (
+                      <span
+                        className={`rounded px-1 text-[9px] tabular-nums ${
+                          active
+                            ? "bg-black/20 text-white"
+                            : "bg-zinc-200 text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300"
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
             <div className="relative min-w-[200px] flex-1 max-w-xs">
@@ -614,11 +688,12 @@ export function RnDebugPage() {
                       {entry.timestamp}
                     </span>
                     <span
-                      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                      title={LEVEL_META[lvl]?.description ?? `Log level: ${lvl}`}
+                      className={`w-14 shrink-0 rounded px-1.5 py-0.5 text-center text-[10px] font-bold leading-none ${
                         LEVEL_STYLES[lvl] ?? LEVEL_STYLES.V
                       }`}
                     >
-                      {lvl}
+                      {LEVEL_META[lvl]?.label.toUpperCase() ?? lvl}
                     </span>
                     <span className="shrink-0 max-w-[140px] truncate font-semibold text-zinc-600 dark:text-zinc-300">
                       {entry.tag}

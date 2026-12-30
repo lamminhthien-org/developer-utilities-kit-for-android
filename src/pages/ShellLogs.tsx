@@ -12,6 +12,7 @@ import {
   Terminal,
   Trash2,
 } from "lucide-react";
+import { AppSelector } from "../components/AppSelector";
 import { api } from "../lib/tauri";
 import type { AppPackage, LogcatEntry } from "../lib/types";
 import { useDevicesStore } from "../store/devices";
@@ -45,6 +46,58 @@ const LEVEL_BADGE: Record<string, string> = {
   W: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
   E: "bg-red-500/15 text-red-700 dark:text-red-400",
   F: "bg-rose-600/25 text-rose-700 dark:text-rose-300",
+};
+
+type LevelFilter = "ALL" | "V" | "D" | "I" | "W" | "E" | "F";
+
+const LEVEL_RANK: Record<string, number> = {
+  V: 0,
+  D: 1,
+  I: 2,
+  W: 3,
+  E: 4,
+  F: 5,
+};
+
+const LEVEL_META: Record<
+  LevelFilter,
+  { label: string; description: string; activeClass: string }
+> = {
+  ALL: {
+    label: "All",
+    description: "Show logs from every severity level",
+    activeClass: "bg-emerald-500 text-white",
+  },
+  V: {
+    label: "Verbose",
+    description: "Verbose (V) — Most detailed tracing used during development",
+    activeClass: "bg-zinc-600 text-white dark:bg-zinc-500",
+  },
+  D: {
+    label: "Debug",
+    description: "Debug (D) — Diagnostic details and state transitions",
+    activeClass: "bg-sky-500 text-white",
+  },
+  I: {
+    label: "Info",
+    description: "Info (I) — Normal lifecycle events and milestones",
+    activeClass: "bg-emerald-500 text-white",
+  },
+  W: {
+    label: "Warn",
+    description: "Warning (W) — Unexpected event, app continues normally",
+    activeClass: "bg-amber-500 text-white",
+  },
+  E: {
+    label: "Error",
+    description: "Error (E) — Operation failure or exception",
+    activeClass: "bg-red-500 text-white",
+  },
+  F: {
+    label: "Fatal",
+    description: "Fatal (F) — Critical / assert-level crash condition",
+    activeClass: "bg-rose-600 text-white",
+  },
 };
 
 export function ShellLogsPage() {
@@ -152,12 +205,60 @@ export function ShellLogsPage() {
   const [includeSystem, setIncludeSystem] = useState(true);
   const [buffer, setBuffer] = useState<"all" | "main" | "crash" | "system" | "events">("all");
   const [crashesOnly, setCrashesOnly] = useState(false);
-  const [levelFilter, setLevelFilter] = useState<"ALL" | "V" | "D" | "I" | "W" | "E" | "F">("ALL");
+  const [levelFilter, setLevelFilter] = useState<LevelFilter>("ALL");
+  const [minSeverityMode, setMinSeverityMode] = useState(false);
   const [search, setSearch] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [autoScroll, setAutoScroll] = useState(true);
   const [logs, setLogs] = useState<LogcatEntry[]>([]);
   const logEndRef = useRef<HTMLDivElement | null>(null);
+  const prevTargetPackageRef = useRef<string | null>(targetPackage);
+  const streamingRef = useRef(streaming);
+  streamingRef.current = streaming;
+
+  useEffect(() => {
+    if (prevTargetPackageRef.current === targetPackage) return;
+    prevTargetPackageRef.current = targetPackage;
+    setLogs([]);
+
+    if (!streamingRef.current) return;
+
+    let cancelled = false;
+    void (async () => {
+      await api.stopLogcatStream().catch(() => {});
+      if (cancelled) return;
+      setLogs([]);
+      if (!activeSerial) {
+        setStreaming(false);
+        return;
+      }
+      try {
+        await api.startLogcatStream({
+          serial: activeSerial,
+          packageName: targetPackage,
+          buffer,
+          search: null,
+          crashesOnly: false,
+        });
+        if (!cancelled) {
+          setStreaming(true);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setStreaming(false);
+          addToast({
+            kind: "error",
+            title: "Failed to restart logcat",
+            message: formatError(err),
+          });
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [targetPackage, activeSerial, buffer, addToast]);
 
   const loadApps = useCallback(async () => {
     if (!activeSerial) {
@@ -292,11 +393,37 @@ export function ShellLogsPage() {
 
   const crashCount = useMemo(() => logs.filter((l) => l.isCrash).length, [logs]);
 
+  const levelCounts = useMemo(() => {
+    const counts: Record<LevelFilter, number> = {
+      ALL: logs.length,
+      V: 0,
+      D: 0,
+      I: 0,
+      W: 0,
+      E: 0,
+      F: 0,
+    };
+    for (const l of logs) {
+      if (l.level in counts) {
+        counts[l.level as LevelFilter] += 1;
+      }
+    }
+    return counts;
+  }, [logs]);
+
   const filteredLogs = useMemo(() => {
     const q = search.trim().toLowerCase();
     return logs.filter((l) => {
       if (crashesOnly && !l.isCrash) return false;
-      if (levelFilter !== "ALL" && l.level !== levelFilter) return false;
+      if (levelFilter !== "ALL") {
+        if (minSeverityMode) {
+          const entryRank = LEVEL_RANK[l.level] ?? 0;
+          const filterRank = LEVEL_RANK[levelFilter] ?? 0;
+          if (entryRank < filterRank) return false;
+        } else if (l.level !== levelFilter) {
+          return false;
+        }
+      }
       if (q) {
         const hit =
           l.tag.toLowerCase().includes(q) ||
@@ -306,7 +433,7 @@ export function ShellLogsPage() {
       }
       return true;
     });
-  }, [logs, crashesOnly, levelFilter, search]);
+  }, [logs, crashesOnly, levelFilter, minSeverityMode, search]);
 
   return (
     <div className="mx-auto flex h-full max-w-6xl flex-col gap-4 p-6">
@@ -534,20 +661,14 @@ export function ShellLogsPage() {
         <div className="flex min-h-0 flex-1 flex-col gap-3">
           {/* Logcat Controls */}
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900/70">
-            <select
-              value={targetPackage ?? ""}
-              onChange={(e) => setTargetPackage(e.target.value || null)}
+            <AppSelector
+              apps={apps}
+              value={targetPackage}
+              onChange={setTargetPackage}
               disabled={!activeSerial}
-              className="max-w-[240px] flex-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-mono text-xs text-zinc-800 outline-none focus:border-emerald-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
-            >
-              <option value="">All Apps</option>
-              {apps.map((a) => (
-                <option key={a.packageName} value={a.packageName}>
-                  {a.packageName}
-                  {a.isSystem ? " [sys]" : ""}
-                </option>
-              ))}
-            </select>
+              allLabel="All Apps"
+              className="min-w-[180px] max-w-[260px] flex-1"
+            />
 
             <label className="inline-flex cursor-pointer items-center gap-1 text-[11px] text-zinc-500">
               <input
@@ -629,21 +750,55 @@ export function ShellLogsPage() {
               />
             </div>
 
-            <div className="flex items-center gap-1 rounded-lg border border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
-              {(["ALL", "V", "D", "I", "W", "E", "F"] as const).map((lvl) => (
-                <button
-                  key={lvl}
-                  type="button"
-                  onClick={() => setLevelFilter(lvl)}
-                  className={`rounded px-2 py-1 text-[10px] font-semibold transition-colors ${
-                    levelFilter === lvl
-                      ? "bg-emerald-500 text-white"
-                      : "text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
-                  }`}
-                >
-                  {lvl}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-1 rounded-lg border border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+              {(["ALL", "V", "D", "I", "W", "E", "F"] as const).map((lvl) => {
+                const meta = LEVEL_META[lvl];
+                const count = levelCounts[lvl];
+                const active = levelFilter === lvl;
+                return (
+                  <button
+                    key={lvl}
+                    type="button"
+                    title={meta.description}
+                    onClick={() => setLevelFilter(lvl)}
+                    className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] font-semibold transition-colors ${
+                      active
+                        ? meta.activeClass
+                        : "text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                    }`}
+                  >
+                    <span>{meta.label}</span>
+                    {lvl !== "ALL" && count > 0 && (
+                      <span
+                        className={`rounded px-1 text-[9px] tabular-nums ${
+                          active
+                            ? "bg-black/20 text-white"
+                            : "bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => setMinSeverityMode((v) => !v)}
+                disabled={levelFilter === "ALL"}
+                title={
+                  minSeverityMode
+                    ? "Minimum severity mode (≥): shows selected level and higher. Click for exact level only."
+                    : "Exact level mode (=): shows only the selected level. Click for selected level and higher (≥)."
+                }
+                className={`ml-0.5 rounded border px-1.5 py-1 font-mono text-[10px] font-semibold transition-colors disabled:opacity-35 ${
+                  minSeverityMode
+                    ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                    : "border-zinc-200 text-zinc-500 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                }`}
+              >
+                {minSeverityMode ? "≥" : "="}
+              </button>
             </div>
 
             <button
@@ -698,11 +853,15 @@ export function ShellLogsPage() {
                     >
                       <span className="shrink-0 text-zinc-500">{l.timestamp}</span>
                       <span
-                        className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold ${
+                        title={
+                          LEVEL_META[l.level as LevelFilter]?.description ??
+                          `Log level: ${l.level}`
+                        }
+                        className={`w-14 shrink-0 rounded px-1.5 py-0.5 text-center text-[9px] font-bold ${
                           LEVEL_BADGE[l.level] ?? LEVEL_BADGE.D
                         }`}
                       >
-                        {l.level}
+                        {LEVEL_META[l.level as LevelFilter]?.label.toUpperCase() ?? l.level}
                       </span>
                       {l.isCrash && (
                         <span className="shrink-0 rounded bg-red-600 px-1 py-0.5 text-[9px] font-bold text-white">

@@ -1,5 +1,30 @@
 # Release Notes — DroidDeck
 
+## Log Level Readability, Searchable App Selector & Cross-Platform Bundle Script
+
+**Date:** 2026-12-30
+
+### Highlights
+
+- **Readable Log Level Filters & Badges (`ShellLogs` & `RnDebug`)**:
+  - Replaced single-letter log filter buttons (`V`, `D`, `I`, `W`, `E`, `F`) with full, readable labels (`All`, `Verbose`, `Debug`, `Info`, `Warn`, `Error`, `Fatal`) color-coded to match each severity level.
+  - Added descriptive hover tooltips explaining every Android Logcat severity level on both the filter buttons and individual log row badges.
+  - Added per-level entry count badges directly on the filter buttons so warnings and errors stand out at a glance.
+  - Added a **`=` / `≥` severity filter toggle** in Logcat so you can switch between exact level matching and minimum severity (e.g., `Warn ≥` shows `Warn`, `Error`, and `Fatal` together).
+  - Updated log row badges to fixed-width labels (`VERBOSE`, `DEBUG`, `INFO`, `WARN`, `ERROR`, `FATAL`) for cleaner column alignment.
+- **Searchable `AppSelector` & Auto-Restarting Logcat**:
+  - Added the reusable `AppSelector` component (`src/components/AppSelector.tsx`) and integrated it into **Monitor** and **Shell & Logcat**.
+  - Switching the target app during an active Logcat session automatically clears stale lines and restarts the stream for the newly selected package.
+- **Host OS Auto-Detecting Bundle Command**:
+  - Added `yarn bundle` / `yarn bundle:debug` (`scripts/build-bundle.mjs`) to automatically detect the host OS and build the appropriate Tauri bundle.
+
+### Verification
+
+- **Frontend build**: `npm run build` (`tsc && vite build`) passed.
+- **CI Build**: Triggered GitHub Actions workflow (`Build & Release`) across macOS, Windows, and Ubuntu.
+
+---
+
 ## Visual No-Code Macro Builder & Spam Click / Debounce Tester
 
 **Date:** 2026-12-30

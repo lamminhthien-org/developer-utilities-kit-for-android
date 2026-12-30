@@ -12,6 +12,7 @@ import {
   Square,
   AlertTriangle,
 } from "lucide-react";
+import { AppSelector } from "../components/AppSelector";
 import { api } from "../lib/tauri";
 import type { AppPackage, DeviceMetrics } from "../lib/types";
 import { useDevicesStore } from "../store/devices";
@@ -266,20 +267,14 @@ export function MonitorPage() {
           <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
             Target App
           </span>
-          <select
-            value={targetPackage ?? ""}
-            onChange={(e) => setTargetPackage(e.target.value || null)}
+          <AppSelector
+            apps={apps}
+            value={targetPackage}
+            onChange={setTargetPackage}
             disabled={!activeSerial || loadingApps}
-            className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-mono text-xs text-zinc-800 outline-none focus:border-emerald-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
-          >
-            <option value="">— All Device Processes —</option>
-            {apps.map((a) => (
-              <option key={a.packageName} value={a.packageName}>
-                {a.packageName}
-                {a.isSystem ? " [sys]" : ""}
-              </option>
-            ))}
-          </select>
+            allLabel="— All Device Processes —"
+            className="w-full"
+          />
         </div>
 
         <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
