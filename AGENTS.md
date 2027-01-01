@@ -22,6 +22,6 @@ Guidelines for AI agents and contributors working in this repository (`developer
 - Run backend check when Rust files change: `cargo check --manifest-path src-tauri/Cargo.toml`.
 - Keep commits clean and focused; do not commit build artifacts (`dist/`, `src-tauri/target/`).
 
-## Notes on Existing Legacy Files
+## Compliance Status
 
-Refactoring is being rolled out incrementally starting with files over 1,000 lines. When touching any remaining file over 400 lines, prefer extracting the modified or newly added logic into a smaller focused file rather than growing it further.
+All source files under `src/` and `src-tauri/src/` are currently at or below 400 lines. Keep this invariant when adding or modifying code.

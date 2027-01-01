@@ -1,25 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  AlertTriangle,
   Cable,
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  Copy,
-  Info,
   Loader2,
-  QrCode,
   RefreshCw,
   RotateCw,
   Wifi,
   Wrench,
   X,
-  XCircle,
 } from "lucide-react";
 import { api } from "../lib/tauri";
-import type { TroubleshootCheck, TroubleshootReport } from "../lib/types";
+import type { TroubleshootReport } from "../lib/types";
 import { useDevicesStore } from "../store/devices";
 import { formatError, useUiStore } from "../store/ui";
+import { TroubleshootCheckList } from "./troubleshoot/CheckList";
+import {
+  AdbLogSection,
+  ChecklistTipsSection,
+  MdnsServicesSection,
+} from "./troubleshoot/ReportSections";
 
 interface TroubleshootModalProps {
   open: boolean;
@@ -31,32 +29,6 @@ interface TroubleshootModalProps {
 }
 
 type Mode = "wireless" | "cable";
-
-function StatusIcon({ status }: { status: TroubleshootCheck["status"] }) {
-  switch (status) {
-    case "ok":
-      return <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />;
-    case "warn":
-      return <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />;
-    case "error":
-      return <XCircle className="h-4 w-4 shrink-0 text-red-500" />;
-    default:
-      return <Info className="h-4 w-4 shrink-0 text-sky-500" />;
-  }
-}
-
-function statusBorder(status: TroubleshootCheck["status"]): string {
-  switch (status) {
-    case "ok":
-      return "border-emerald-200/70 bg-emerald-50/40 dark:border-emerald-900/40 dark:bg-emerald-950/20";
-    case "warn":
-      return "border-amber-200/80 bg-amber-50/50 dark:border-amber-900/40 dark:bg-amber-950/20";
-    case "error":
-      return "border-red-200/80 bg-red-50/50 dark:border-red-900/40 dark:bg-red-950/20";
-    default:
-      return "border-zinc-200 bg-zinc-50/60 dark:border-zinc-800 dark:bg-zinc-950/40";
-  }
-}
 
 export function TroubleshootModal({
   open,
@@ -313,224 +285,32 @@ export function TroubleshootModal({
             </div>
           ) : (
             <>
-              {/* Checks list */}
-              <div className="space-y-2.5">
-                {report?.checks.map((check) => (
-                  <div
-                    key={check.id}
-                    className={`rounded-xl border p-3 ${statusBorder(check.status)}`}
-                  >
-                    <div className="flex items-start gap-2.5">
-                      <div className="mt-0.5">
-                        <StatusIcon status={check.status} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                            {check.title}
-                          </h3>
-                          {check.action === "restart_adb" && (
-                            <button
-                              type="button"
-                              onClick={() => void handleRestartAdb()}
-                              disabled={restarting}
-                              className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-400"
-                            >
-                              <RotateCw className="h-3 w-3" />
-                              Restart ADB
-                            </button>
-                          )}
-                          {check.action === "open_qr" && onOpenQr && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onClose();
-                                onOpenQr();
-                              }}
-                              className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-400"
-                            >
-                              <QrCode className="h-3 w-3" />
-                              Pair via QR
-                            </button>
-                          )}
-                          {check.action === "enable_tcpip" &&
-                            usbDevices.length > 0 && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void handleEnableTcpip(usbDevices[0].serial)
-                                }
-                                disabled={enablingTcpip}
-                                className="inline-flex items-center gap-1 rounded-md bg-sky-500/15 px-2 py-0.5 text-[11px] font-medium text-sky-700 hover:bg-sky-500/25 dark:text-sky-400"
-                              >
-                                {enablingTcpip ? (
-                                  <Loader2 className="h-3 w-3 animate-spin" />
-                                ) : (
-                                  <Wifi className="h-3 w-3" />
-                                )}
-                                Enable TCP/IP :5555
-                              </button>
-                            )}
-                        </div>
-                        <p className="mt-0.5 break-words text-[11px] text-zinc-700 dark:text-zinc-300">
-                          {check.detail}
-                        </p>
-                        {check.hint && (
-                          <p className="mt-1 break-words text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-                            {check.hint}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Discovered mDNS services */}
-              {mode === "wireless" &&
-                report &&
-                report.mdnsServices.length > 0 && (
-                  <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/40">
-                    <h4 className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-                      Discovered mDNS Services
-                    </h4>
-                    <div className="mt-2 space-y-1.5">
-                      {report.mdnsServices.map((svc, idx) => (
-                        <div
-                          key={`${svc.name}-${svc.address}-${idx}`}
-                          className="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5 font-mono text-[11px] text-zinc-700 shadow-sm dark:bg-zinc-900 dark:text-zinc-200"
-                        >
-                          <div className="min-w-0 truncate">
-                            <span className="font-semibold">{svc.name}</span>
-                            <span className="ml-2 text-zinc-400">
-                              {svc.serviceType}
-                            </span>
-                          </div>
-                          <span className="shrink-0 text-emerald-600 dark:text-emerald-400">
-                            {svc.address}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-              {/* Common Tips */}
-              <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/40">
-                <h4 className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-                  {mode === "wireless" ? "Wireless Checklist" : "Cable (USB) Checklist"}
-                </h4>
-                {mode === "wireless" ? (
-                  <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[11px] text-zinc-600 dark:text-zinc-400">
-                    <li>
-                      If you see{" "}
-                      <code className="font-mono">protocol fault</code> or{" "}
-                      <code className="font-mono">Undefined error: 0</code>, click{" "}
-                      <span className="font-medium text-zinc-800 dark:text-zinc-200">
-                        Restart ADB Server
-                      </span>{" "}
-                      and try again.
-                    </li>
-                    <li>
-                      On macOS, check{" "}
-                      <span className="font-medium text-zinc-800 dark:text-zinc-200">
-                        System Settings → Privacy &amp; Security → Local Network
-                      </span>{" "}
-                      to ensure the app/terminal can reach LAN devices.
-                    </li>
-                    <li>
-                      Use the <span className="font-medium">pairing</span> port
-                      while the 6-digit dialog is open; after pairing, connect to
-                      the separate main Wireless debugging port.
-                    </li>
-                  </ul>
-                ) : (
-                  <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[11px] text-zinc-600 dark:text-zinc-400">
-                    <li>
-                      Make sure the cable supports{" "}
-                      <span className="font-medium">data transfer</span> (some
-                      cables are charge-only).
-                    </li>
-                    <li>
-                      Set USB preference to{" "}
-                      <span className="font-medium">File Transfer (MTP)</span> on
-                      Android and toggle{" "}
-                      <span className="font-medium">USB debugging</span> off and
-                      on.
-                    </li>
-                    <li>
-                      For <span className="font-medium">unauthorized</span>{" "}
-                      devices, unlock the phone and tap{" "}
-                      <span className="font-medium">Allow</span> on the RSA key
-                      dialog.
-                    </li>
-                  </ul>
-                )}
-              </div>
-
-              {/* Expandable ADB Server Log */}
               {report && (
-                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800">
-                  <button
-                    type="button"
-                    onClick={() => setShowLog((v) => !v)}
-                    className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-800/50"
-                  >
-                    <span className="inline-flex items-center gap-1.5">
-                      {showLog ? (
-                        <ChevronDown className="h-3.5 w-3.5" />
-                      ) : (
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      )}
-                      ADB Server Log
-                      {report.recentErrors.length > 0 && (
-                        <span className="rounded-full bg-red-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-red-600 dark:text-red-400">
-                          {report.recentErrors.length} error
-                          {report.recentErrors.length === 1 ? "" : "s"}
-                        </span>
-                      )}
-                    </span>
-                    {report.logTail.length > 0 && (
-                      <span
-                        role="button"
-                        tabIndex={0}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handleCopyLog();
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            void handleCopyLog();
-                          }
-                        }}
-                        className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-zinc-500 hover:bg-zinc-200 hover:text-zinc-800 dark:hover:bg-zinc-700 dark:hover:text-zinc-100"
-                      >
-                        <Copy className="h-3 w-3" />
-                        Copy
-                      </span>
-                    )}
-                  </button>
-                  {showLog && (
-                    <div className="border-t border-zinc-200 bg-zinc-950 p-3 dark:border-zinc-800">
-                      {report.logPath && (
-                        <p className="mb-2 truncate font-mono text-[10px] text-zinc-400">
-                          {report.logPath}
-                        </p>
-                      )}
-                      {report.logTail.length > 0 ? (
-                        <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all font-mono text-[10px] leading-relaxed text-zinc-200">
-                          {report.logTail.join("\n")}
-                        </pre>
-                      ) : (
-                        <p className="text-[11px] text-zinc-500">
-                          No ADB server log entries available.
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
+                <TroubleshootCheckList
+                  checks={report.checks}
+                  restarting={restarting}
+                  enablingTcpip={enablingTcpip}
+                  usbDevices={usbDevices}
+                  onRestartAdb={() => void handleRestartAdb()}
+                  onOpenQr={onOpenQr}
+                  onClose={onClose}
+                  onEnableTcpip={(serial) => void handleEnableTcpip(serial)}
+                />
+              )}
+
+              {mode === "wireless" && report && (
+                <MdnsServicesSection services={report.mdnsServices} />
+              )}
+
+              <ChecklistTipsSection mode={mode} />
+
+              {report && (
+                <AdbLogSection
+                  report={report}
+                  showLog={showLog}
+                  onToggleLog={() => setShowLog((v) => !v)}
+                  onCopyLog={() => void handleCopyLog()}
+                />
               )}
             </>
           )}
