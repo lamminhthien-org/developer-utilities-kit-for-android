@@ -45,6 +45,7 @@ export interface JourneyScreenNodeData extends Record<string, unknown> {
   snapshot: UiSnapshot;
   fingerprint: string;
   note: string;
+  resultLabel?: string;
   capturedAt: string;
   isCurrent: boolean;
   hotspots: JourneyHotspot[];

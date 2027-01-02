@@ -168,13 +168,14 @@ export function buildJourneyGuide(
   const lastStep = steps[steps.length - 1];
   if (lastStep?.targetNode && lastStep.targetNode.id !== lastStep.sourceNode.id) {
     const endNode = lastStep.targetNode;
+    const customLabel = endNode.data.resultLabel?.trim();
     steps.push({
       id: `result-${endNode.id}`,
       index: steps.length + 1,
       stepNumber: steps.length + 1,
       kind: "result",
       actionType: "finish",
-      instruction: `Done — ${endNode.data.title}`,
+      instruction: customLabel || `Done — ${endNode.data.title}`,
       actionBadge: "Result",
       note:
         endNode.data.note?.trim() ||
@@ -187,13 +188,14 @@ export function buildJourneyGuide(
     });
   } else if (steps.length === 0 && nodes.length > 0) {
     const first = nodes[0];
+    const customLabel = first.data.resultLabel?.trim();
     steps.push({
       id: `screen-${first.id}`,
       index: 1,
       stepNumber: 1,
       kind: "result",
       actionType: "finish",
-      instruction: `Start on ${first.data.title}`,
+      instruction: customLabel || `Start on ${first.data.title}`,
       actionBadge: "Screen",
       note: first.data.note?.trim() || "Capture taps or swipes to add steps.",
       sourceNode: first,

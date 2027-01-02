@@ -6,6 +6,7 @@ import {
   exportGuideSlidesPdf,
   exportGuideVideo,
 } from "./journeyExportGuide";
+import type { JourneyAudioConfig } from "./journeyAudio";
 import {
   exportJourneyHighResPng,
   exportJourneyPdf,
@@ -229,7 +230,7 @@ export function useJourneyExports(onAfterImport: () => void) {
   }, [journeyName, nodes, edges, theme, currentScreenId, addToast]);
 
   const handleExportVideo = useCallback(
-    async (secondsPerStep = 3) => {
+    async (secondsPerStep = 3, audio?: JourneyAudioConfig) => {
       if (nodes.length === 0) return;
       setExporting(true);
       setExportProgress({ percent: 0, label: "Preparing video…" });
@@ -242,6 +243,7 @@ export function useJourneyExports(onAfterImport: () => void) {
           currentScreenId,
           {
             secondsPerStep,
+            audio,
             onProgress: (percent, label) =>
               setExportProgress({ percent, label }),
           },

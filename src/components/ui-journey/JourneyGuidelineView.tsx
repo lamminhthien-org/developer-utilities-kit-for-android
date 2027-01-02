@@ -216,21 +216,25 @@ export function JourneyGuidelineView({
                       </div>
                     </div>
 
-                    {step.edge ? (
-                      <input
-                        type="text"
-                        value={step.edge.data?.label ?? ""}
-                        onChange={(e) =>
-                          onUpdateEdge(step.edge!.id, { label: e.target.value })
+                    <input
+                      type="text"
+                      value={
+                        step.edge
+                          ? (step.edge.data?.label ?? "")
+                          : (step.sourceNode.data.resultLabel ?? "")
+                      }
+                      onChange={(e) => {
+                        if (step.edge) {
+                          onUpdateEdge(step.edge.id, { label: e.target.value });
+                        } else {
+                          onUpdateNode(step.sourceNode.id, {
+                            resultLabel: e.target.value,
+                          });
                         }
-                        className="w-full rounded-lg border border-transparent bg-transparent px-1 py-0.5 text-base font-semibold text-zinc-900 outline-none hover:border-zinc-200 focus:border-emerald-500 focus:bg-zinc-50 dark:text-zinc-100 dark:hover:border-zinc-700 dark:focus:bg-zinc-950"
-                        placeholder={step.instruction}
-                      />
-                    ) : (
-                      <h3 className="px-1 text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                        {step.instruction}
-                      </h3>
-                    )}
+                      }}
+                      className="w-full rounded-lg border border-transparent bg-transparent px-1 py-0.5 text-base font-semibold text-zinc-900 outline-none hover:border-zinc-200 focus:border-emerald-500 focus:bg-zinc-50 dark:text-zinc-100 dark:hover:border-zinc-700 dark:focus:bg-zinc-950"
+                      placeholder={step.instruction}
+                    />
 
                     <div className="flex items-start gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950/70">
                       <StickyNote className="mt-1 h-3.5 w-3.5 shrink-0 text-amber-500" />

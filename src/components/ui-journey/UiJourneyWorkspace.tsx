@@ -22,6 +22,10 @@ import { JourneySlideViewer } from "./JourneySlideViewer";
 import { JourneyToolbar } from "./JourneyToolbar";
 import { LiveScreenRecorder } from "./LiveScreenRecorder";
 import { ScreenNode } from "./ScreenNode";
+import {
+  DEFAULT_JOURNEY_AUDIO,
+  type JourneyAudioConfig,
+} from "./journeyAudio";
 import { buildJourneyGuide, type JourneyViewMode } from "./journeyGuide";
 import { buildEdgeMarker, getActionColor } from "./journeyTransition";
 import { useJourneyExports } from "./useJourneyExports";
@@ -133,6 +137,19 @@ function JourneyCanvasInner({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [viewMode, setViewMode] = useState<JourneyViewMode>("flowchart");
   const [slideStartIndex, setSlideStartIndex] = useState(0);
+  const [slideAudio, setSlideAudio] = useState<JourneyAudioConfig>(
+    DEFAULT_JOURNEY_AUDIO,
+  );
+  const customAudioUrlRef = useRef<string | null>(null);
+  customAudioUrlRef.current = slideAudio.customUrl ?? null;
+
+  useEffect(() => {
+    return () => {
+      if (customAudioUrlRef.current) {
+        URL.revokeObjectURL(customAudioUrlRef.current);
+      }
+    };
+  }, []);
 
   const guide = useMemo(
     () => buildJourneyGuide(journeyName, nodes, edges),
@@ -193,7 +210,7 @@ function JourneyCanvasInner({
         onExportPdf={() => void exportsApi.handleExportPdf()}
         onExportSlidesPdf={() => void exportsApi.handleExportSlidesPdf()}
         onExportSlidesHtml={() => void exportsApi.handleExportSlidesHtml()}
-        onExportVideo={() => void exportsApi.handleExportVideo()}
+        onExportVideo={() => void exportsApi.handleExportVideo(3, slideAudio)}
         onExportWhiteboard={exportsApi.handleExportWhiteboard}
         onExportJson={exportsApi.handleExportJson}
         onImportJson={(f) => void exportsApi.handleImportJson(f)}
@@ -227,18 +244,22 @@ function JourneyCanvasInner({
           onFocusInFlowchart={handleFocusInFlowchart}
           onExportSlidesPdf={() => void exportsApi.handleExportSlidesPdf()}
           onExportSlidesHtml={() => void exportsApi.handleExportSlidesHtml()}
-          onExportVideo={() => void exportsApi.handleExportVideo()}
+          onExportVideo={() => void exportsApi.handleExportVideo(3, slideAudio)}
         />
       ) : viewMode === "slides" ? (
         <JourneySlideViewer
           guide={guide}
           theme={theme}
           initialSlideIndex={slideStartIndex}
+          audio={slideAudio}
           exporting={exportsApi.exporting}
           exportProgress={exportsApi.exportProgress}
+          onChangeAudio={setSlideAudio}
           onExportSlidesPdf={() => void exportsApi.handleExportSlidesPdf()}
           onExportSlidesHtml={() => void exportsApi.handleExportSlidesHtml()}
-          onExportVideo={(sec) => void exportsApi.handleExportVideo(sec)}
+          onExportVideo={(sec) =>
+            void exportsApi.handleExportVideo(sec, slideAudio)
+          }
         />
       ) : (
         <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">

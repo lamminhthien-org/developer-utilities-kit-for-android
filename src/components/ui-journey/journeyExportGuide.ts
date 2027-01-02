@@ -7,6 +7,11 @@ import {
   drawStepSlide,
   preloadGuideImages,
 } from "./guideCanvasRenderer";
+import {
+  prepareVideoAudioTrack,
+  type JourneyAudioConfig,
+  type PreparedVideoAudio,
+} from "./journeyAudio";
 import type { GuideDocument } from "./journeyGuide";
 import { buildJourneyExportFilename } from "./journeyIo";
 import type { JourneyNode } from "./types";
@@ -209,15 +214,20 @@ export async function exportGuideSlidesHtml(
 export interface VideoExportOptions {
   secondsPerStep?: number;
   fps?: number;
+  audio?: JourneyAudioConfig;
   onProgress?: (percent: number, label: string) => void;
 }
 
-function pickSupportedVideoMime(): string {
-  const candidates = [
-    "video/webm;codecs=vp9",
-    "video/webm;codecs=vp8",
-    "video/webm",
-  ];
+function pickSupportedVideoMime(withAudio: boolean): string {
+  const candidates = withAudio
+    ? [
+        "video/webm;codecs=vp9,opus",
+        "video/webm;codecs=vp8,opus",
+        "video/webm;codecs=vp9",
+        "video/webm;codecs=vp8",
+        "video/webm",
+      ]
+    : ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
   for (const mime of candidates) {
     if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(mime)) {
       return mime;
@@ -250,11 +260,28 @@ export async function exportGuideVideo(
   const images = await preloadGuideImages(guide);
   const { canvas, ctx } = createSlideCanvas();
 
-  const stream = canvas.captureStream(fps);
-  const mimeType = pickSupportedVideoMime();
+  let preparedAudio: PreparedVideoAudio | null = null;
+  if (options?.audio && options.audio.themeId !== "none") {
+    options?.onProgress?.(4, "Preparing audio theme…");
+    preparedAudio = await prepareVideoAudioTrack(options.audio, totalSec);
+  }
+
+  const videoStream = canvas.captureStream(fps);
+  const combinedStream = preparedAudio
+    ? new MediaStream([
+        ...videoStream.getVideoTracks(),
+        ...preparedAudio.stream.getAudioTracks(),
+      ])
+    : videoStream;
+
+  const mimeType = pickSupportedVideoMime(Boolean(preparedAudio));
   const recorder = mimeType
-    ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4_500_000 })
-    : new MediaRecorder(stream);
+    ? new MediaRecorder(combinedStream, {
+        mimeType,
+        videoBitsPerSecond: 4_500_000,
+        ...(preparedAudio ? { audioBitsPerSecond: 128_000 } : {}),
+      })
+    : new MediaRecorder(combinedStream);
 
   const chunks: Blob[] = [];
   recorder.ondataavailable = (ev) => {
@@ -267,61 +294,66 @@ export async function exportGuideVideo(
     recorder.onerror = () => reject(new Error("Video recording failed."));
   });
 
-  recorder.start();
+  try {
+    recorder.start();
+    preparedAudio?.start();
 
-  const startMs = performance.now();
-  const frameIntervalMs = 1000 / fps;
+    const startMs = performance.now();
+    const frameIntervalMs = 1000 / fps;
 
-  await new Promise<void>((resolve) => {
-    const tick = () => {
-      const elapsedSec = (performance.now() - startMs) / 1000;
-      if (elapsedSec >= totalSec) {
-        drawOutroSlide(ctx, guide, theme);
-        options?.onProgress?.(98, "Finalizing video…");
-        resolve();
-        return;
-      }
+    await new Promise<void>((resolve) => {
+      const tick = () => {
+        const elapsedSec = (performance.now() - startMs) / 1000;
+        if (elapsedSec >= totalSec) {
+          drawOutroSlide(ctx, guide, theme);
+          options?.onProgress?.(98, "Finalizing video…");
+          resolve();
+          return;
+        }
 
-      if (elapsedSec < coverSec) {
-        drawCoverSlide(ctx, guide, images, theme);
-        options?.onProgress?.(
-          Math.min(95, Math.round((elapsedSec / totalSec) * 100)),
-          "Recording title slide…",
-        );
-      } else if (elapsedSec < coverSec + guide.steps.length * stepSec) {
-        const stepElapsed = elapsedSec - coverSec;
-        const stepIdx = Math.min(
-          guide.steps.length - 1,
-          Math.floor(stepElapsed / stepSec),
-        );
-        const animProgress = (stepElapsed - stepIdx * stepSec) / stepSec;
-        drawStepSlide(ctx, guide, stepIdx, images, theme, animProgress);
-        options?.onProgress?.(
-          Math.min(95, Math.round((elapsedSec / totalSec) * 100)),
-          `Recording step ${stepIdx + 1}/${guide.steps.length}…`,
-        );
-      } else {
-        drawOutroSlide(ctx, guide, theme);
-        options?.onProgress?.(
-          Math.min(97, Math.round((elapsedSec / totalSec) * 100)),
-          "Recording closing slide…",
-        );
-      }
+        if (elapsedSec < coverSec) {
+          drawCoverSlide(ctx, guide, images, theme);
+          options?.onProgress?.(
+            Math.min(95, Math.round((elapsedSec / totalSec) * 100)),
+            "Recording title slide…",
+          );
+        } else if (elapsedSec < coverSec + guide.steps.length * stepSec) {
+          const stepElapsed = elapsedSec - coverSec;
+          const stepIdx = Math.min(
+            guide.steps.length - 1,
+            Math.floor(stepElapsed / stepSec),
+          );
+          const animProgress = (stepElapsed - stepIdx * stepSec) / stepSec;
+          drawStepSlide(ctx, guide, stepIdx, images, theme, animProgress);
+          options?.onProgress?.(
+            Math.min(95, Math.round((elapsedSec / totalSec) * 100)),
+            `Recording step ${stepIdx + 1}/${guide.steps.length}…`,
+          );
+        } else {
+          drawOutroSlide(ctx, guide, theme);
+          options?.onProgress?.(
+            Math.min(97, Math.round((elapsedSec / totalSec) * 100)),
+            "Recording closing slide…",
+          );
+        }
 
-      window.setTimeout(tick, frameIntervalMs);
-    };
-    tick();
-  });
+        window.setTimeout(tick, frameIntervalMs);
+      };
+      tick();
+    });
 
-  recorder.stop();
-  stream.getTracks().forEach((t) => t.stop());
-  const blob = await stopped;
+    recorder.stop();
+    const blob = await stopped;
 
-  const filename = buildJourneyExportFilename(nodes, "webm", {
-    currentScreenId,
-    suffix: "-guideline",
-  });
-  triggerBlobDownload(blob, filename);
-  options?.onProgress?.(100, "Done");
-  return filename;
+    const filename = buildJourneyExportFilename(nodes, "webm", {
+      currentScreenId,
+      suffix: "-guideline",
+    });
+    triggerBlobDownload(blob, filename);
+    options?.onProgress?.(100, "Done");
+    return filename;
+  } finally {
+    preparedAudio?.stop();
+    videoStream.getTracks().forEach((t) => t.stop());
+  }
 }

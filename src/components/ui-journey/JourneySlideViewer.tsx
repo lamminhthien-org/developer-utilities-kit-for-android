@@ -17,14 +17,18 @@ import {
   drawStepSlide,
   preloadGuideImages,
 } from "./guideCanvasRenderer";
+import { JourneyAudioPicker } from "./JourneyAudioPicker";
+import { resolveAudioSource, type JourneyAudioConfig } from "./journeyAudio";
 import type { GuideDocument } from "./journeyGuide";
 
 interface JourneySlideViewerProps {
   guide: GuideDocument;
   theme: "light" | "dark";
   initialSlideIndex?: number;
+  audio: JourneyAudioConfig;
   exporting: boolean;
   exportProgress: { percent: number; label: string } | null;
+  onChangeAudio: (audio: JourneyAudioConfig) => void;
   onExportSlidesPdf: () => void;
   onExportSlidesHtml: () => void;
   onExportVideo: (secondsPerStep: number) => void;
@@ -34,8 +38,10 @@ export function JourneySlideViewer({
   guide,
   theme,
   initialSlideIndex = 0,
+  audio,
   exporting,
   exportProgress,
+  onChangeAudio,
   onExportSlidesPdf,
   onExportSlidesHtml,
   onExportVideo,
@@ -52,6 +58,8 @@ export function JourneySlideViewer({
   );
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const bgmRef = useRef<HTMLAudioElement | null>(null);
+  const audioSrc = resolveAudioSource(audio);
 
   useEffect(() => {
     setSlideIdx((prev) => Math.min(prev, Math.max(0, totalSlides - 1)));
@@ -107,6 +115,38 @@ export function JourneySlideViewer({
     return () => window.clearInterval(timer);
   }, [playing, secondsPerStep, totalSlides]);
 
+  // Sync background music theme with Auto-Play
+  useEffect(() => {
+    if (!playing || !audioSrc) {
+      if (bgmRef.current) {
+        bgmRef.current.pause();
+      }
+      return;
+    }
+    let el = bgmRef.current;
+    if (!el) {
+      el = new Audio();
+      el.loop = true;
+      bgmRef.current = el;
+    }
+    const targetHref = new URL(audioSrc, window.location.href).href;
+    if (el.src !== targetHref) {
+      el.src = audioSrc;
+      el.currentTime = 0;
+    }
+    el.volume = audio.volume;
+    void el.play().catch(() => {});
+  }, [playing, audioSrc, audio.volume]);
+
+  useEffect(() => {
+    return () => {
+      if (bgmRef.current) {
+        bgmRef.current.pause();
+        bgmRef.current = null;
+      }
+    };
+  }, []);
+
   // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -148,6 +188,12 @@ export function JourneySlideViewer({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          <JourneyAudioPicker
+            audio={audio}
+            slideshowPlaying={playing}
+            onChange={onChangeAudio}
+          />
+
           <div className="flex items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] dark:border-zinc-800 dark:bg-zinc-950">
             <span className="text-zinc-500">Pace</span>
             <select

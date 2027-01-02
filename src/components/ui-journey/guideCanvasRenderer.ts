@@ -222,17 +222,6 @@ export function drawStepSlide(
     drawWrappedText(ctx, step.note, rx + 22, noteY + 44, rw - 44, 28, 3);
   }
 
-  if (step.targetNode && step.targetNode.id !== step.sourceNode.id) {
-    const tgtImg = images.get(step.targetNode.data.snapshot.screenDataUrl);
-    ctx.fillStyle = palette.muted;
-    ctx.font = "600 13px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText("NEXT SCREEN", rx, 488);
-    drawPhoneFrame(ctx, tgtImg, rx, 510, 120, 152, palette);
-    ctx.fillStyle = palette.text;
-    ctx.font = "600 17px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(step.targetNode.data.title, rx + 136, 566);
-  }
-
   const barY = SLIDE_HEIGHT - 16;
   ctx.fillStyle = palette.border;
   ctx.fillRect(0, barY, SLIDE_WIDTH, 16);
