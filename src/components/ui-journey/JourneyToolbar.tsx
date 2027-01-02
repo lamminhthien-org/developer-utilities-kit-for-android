@@ -1,33 +1,34 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  BookOpen,
   Camera,
-  ChevronDown,
   Clock,
-  Copy,
-  Download,
-  FileCode2,
-  FileImage,
-  FileText,
+  GitBranch,
   LayoutGrid,
   Loader2,
   Maximize2,
-  PenTool,
+  Presentation,
   Trash2,
   Upload,
 } from "lucide-react";
+import { JourneyExportMenu } from "./JourneyExportMenu";
+import type { JourneyViewMode } from "./journeyGuide";
 
 interface JourneyToolbarProps {
   activeSerial: string | null;
   hasNodes: boolean;
+  viewMode: JourneyViewMode;
   journeyName: string;
   historyCount: number;
   nodeCount: number;
   edgeCount: number;
   isBusy: boolean;
   exporting: boolean;
+  exportProgress: { percent: number; label: string } | null;
   settleDelayMs: number;
   mergeRevisitedScreens: boolean;
   drawBackEdges: boolean;
+  onChangeViewMode: (mode: JourneyViewMode) => void;
   onChangeJourneyName: (name: string) => void;
   onOpenHistory: () => void;
   onStartFresh: () => void;
@@ -39,24 +40,40 @@ interface JourneyToolbarProps {
   onCopyMermaid: () => void;
   onExportPng: () => void;
   onExportPdf: () => void;
+  onExportSlidesPdf: () => void;
+  onExportSlidesHtml: () => void;
+  onExportVideo: () => void;
   onExportWhiteboard: () => void;
   onExportJson: () => void;
   onImportJson: (file: File) => void;
   onReset: () => void;
 }
 
+const VIEW_MODES: {
+  id: JourneyViewMode;
+  label: string;
+  icon: typeof GitBranch;
+}[] = [
+  { id: "flowchart", label: "Flowchart", icon: GitBranch },
+  { id: "guideline", label: "Guideline", icon: BookOpen },
+  { id: "slides", label: "Slides", icon: Presentation },
+];
+
 export function JourneyToolbar({
   activeSerial,
   hasNodes,
+  viewMode,
   journeyName,
   historyCount,
   nodeCount,
   edgeCount,
   isBusy,
   exporting,
+  exportProgress,
   settleDelayMs,
   mergeRevisitedScreens,
   drawBackEdges,
+  onChangeViewMode,
   onChangeJourneyName,
   onOpenHistory,
   onStartFresh,
@@ -68,37 +85,22 @@ export function JourneyToolbar({
   onCopyMermaid,
   onExportPng,
   onExportPdf,
+  onExportSlidesPdf,
+  onExportSlidesHtml,
+  onExportVideo,
   onExportWhiteboard,
   onExportJson,
   onImportJson,
   onReset,
 }: JourneyToolbarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [exportMenuOpen, setExportMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!confirmReset) return;
     const t = window.setTimeout(() => setConfirmReset(false), 3000);
     return () => window.clearTimeout(t);
   }, [confirmReset]);
-
-  useEffect(() => {
-    if (!exportMenuOpen) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setExportMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, [exportMenuOpen]);
-
-  const runExport = (fn: () => void) => {
-    setExportMenuOpen(false);
-    fn();
-  };
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900/70">
@@ -119,61 +121,83 @@ export function JourneyToolbar({
 
         {hasNodes && (
           <>
+            <div className="inline-flex items-center rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 dark:border-zinc-800 dark:bg-zinc-950">
+              {VIEW_MODES.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => onChangeViewMode(id)}
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                    viewMode === id
+                      ? "bg-white text-emerald-700 shadow-sm dark:bg-zinc-800 dark:text-emerald-400"
+                      : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+                  }`}
+                >
+                  <Icon className="h-3 w-3" />
+                  {label}
+                </button>
+              ))}
+            </div>
+
             <input
               type="text"
               value={journeyName}
               onChange={(e) => onChangeJourneyName(e.target.value)}
               placeholder="Journey name…"
-              className="w-40 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-medium text-zinc-800 outline-none focus:border-emerald-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
+              className="w-36 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-medium text-zinc-800 outline-none focus:border-emerald-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
               title="Journey name (auto-saved to local History)"
             />
             <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-              {nodeCount} screen{nodeCount === 1 ? "" : "s"} · {edgeCount} arrow
+              {nodeCount} screen{nodeCount === 1 ? "" : "s"} · {edgeCount} step
               {edgeCount === 1 ? "" : "s"}
             </span>
           </>
         )}
 
-        <div className="flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] dark:border-zinc-800 dark:bg-zinc-950">
-          <span className="text-zinc-500">Wait</span>
-          <select
-            value={settleDelayMs}
-            onChange={(e) => onSetSettleDelayMs(Number(e.target.value))}
-            className="bg-transparent font-medium text-zinc-800 outline-none dark:text-zinc-200"
-            title="Delay after tapping before capturing the next screen"
-          >
-            <option value={400}>400ms</option>
-            <option value={800}>800ms</option>
-            <option value={1200}>1.2s</option>
-            <option value={1800}>1.8s</option>
-          </select>
-        </div>
+        {viewMode === "flowchart" && (
+          <>
+            <div className="flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] dark:border-zinc-800 dark:bg-zinc-950">
+              <span className="text-zinc-500">Wait</span>
+              <select
+                value={settleDelayMs}
+                onChange={(e) => onSetSettleDelayMs(Number(e.target.value))}
+                className="bg-transparent font-medium text-zinc-800 outline-none dark:text-zinc-200"
+                title="Delay after tapping before capturing the next screen"
+              >
+                <option value={400}>400ms</option>
+                <option value={800}>800ms</option>
+                <option value={1200}>1.2s</option>
+                <option value={1800}>1.8s</option>
+              </select>
+            </div>
 
-        <label
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] text-zinc-700 select-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300"
-          title="Reuse existing screen node when Back or Tap returns to a previously captured screen"
-        >
-          <input
-            type="checkbox"
-            checked={mergeRevisitedScreens}
-            onChange={(e) => onToggleMergeRevisited(e.target.checked)}
-            className="h-3 w-3 accent-emerald-600"
-          />
-          Merge revisited
-        </label>
+            <label
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] text-zinc-700 select-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300"
+              title="Reuse existing screen node when Back or Tap returns to a previously captured screen"
+            >
+              <input
+                type="checkbox"
+                checked={mergeRevisitedScreens}
+                onChange={(e) => onToggleMergeRevisited(e.target.checked)}
+                className="h-3 w-3 accent-emerald-600"
+              />
+              Merge revisited
+            </label>
 
-        <label
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] text-zinc-700 select-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300"
-          title="Draw dashed amber arrows when pressing Back"
-        >
-          <input
-            type="checkbox"
-            checked={drawBackEdges}
-            onChange={(e) => onToggleDrawBackEdges(e.target.checked)}
-            className="h-3 w-3 accent-amber-500"
-          />
-          Back arrows
-        </label>
+            <label
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] text-zinc-700 select-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300"
+              title="Draw dashed amber arrows when pressing Back"
+            >
+              <input
+                type="checkbox"
+                checked={drawBackEdges}
+                onChange={(e) => onToggleDrawBackEdges(e.target.checked)}
+                className="h-3 w-3 accent-amber-500"
+              />
+              Back arrows
+            </label>
+          </>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
@@ -192,100 +216,44 @@ export function JourneyToolbar({
           )}
         </button>
 
-        <button
-          type="button"
-          onClick={onAutoLayout}
+        {viewMode === "flowchart" && (
+          <>
+            <button
+              type="button"
+              onClick={onAutoLayout}
+              disabled={!hasNodes}
+              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              title="Auto-arrange screen nodes into a clean left-to-right tree"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              Auto Layout
+            </button>
+
+            <button
+              type="button"
+              onClick={onFitView}
+              disabled={!hasNodes}
+              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              title="Fit all screens into view"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </button>
+          </>
+        )}
+
+        <JourneyExportMenu
           disabled={!hasNodes}
-          className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-          title="Auto-arrange screen nodes into a clean left-to-right tree"
-        >
-          <LayoutGrid className="h-3.5 w-3.5" />
-          Auto Layout
-        </button>
-
-        <button
-          type="button"
-          onClick={onFitView}
-          disabled={!hasNodes}
-          className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-          title="Fit all screens into view"
-        >
-          <Maximize2 className="h-3.5 w-3.5" />
-        </button>
-
-        {/* Export Dropdown Menu */}
-        <div ref={menuRef} className="relative">
-          <button
-            type="button"
-            onClick={() => setExportMenuOpen((v) => !v)}
-            disabled={!hasNodes || exporting}
-            className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20 disabled:opacity-40 dark:text-emerald-400"
-            title="Export flowchart as High-Res PNG, PDF, Whiteboard (.excalidraw), JSON, or Mermaid"
-          >
-            {exporting ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Download className="h-3.5 w-3.5" />
-            )}
-            Export
-            <ChevronDown className="h-3 w-3 opacity-70" />
-          </button>
-
-          {exportMenuOpen && (
-            <div className="absolute right-0 z-50 mt-1.5 w-56 overflow-hidden rounded-xl border border-zinc-200 bg-white p-1 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
-              <button
-                type="button"
-                onClick={() => runExport(onExportPng)}
-                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
-              >
-                <FileImage className="h-4 w-4 shrink-0 text-emerald-500" />
-                <div>
-                  <div className="font-medium">High-Res Image (PNG)</div>
-                  <div className="text-[10px] text-zinc-500">Full flowchart at 2x HD</div>
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => runExport(onExportPdf)}
-                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
-              >
-                <FileText className="h-4 w-4 shrink-0 text-rose-500" />
-                <div>
-                  <div className="font-medium">PDF Report</div>
-                  <div className="text-[10px] text-zinc-500">Flowchart + XPath &amp; notes</div>
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => runExport(onExportWhiteboard)}
-                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
-              >
-                <PenTool className="h-4 w-4 shrink-0 text-violet-500" />
-                <div>
-                  <div className="font-medium">Whiteboard (.excalidraw)</div>
-                  <div className="text-[10px] text-zinc-500">Editable cards &amp; arrows</div>
-                </div>
-              </button>
-              <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
-              <button
-                type="button"
-                onClick={() => runExport(onExportJson)}
-                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
-              >
-                <FileCode2 className="h-3.5 w-3.5 shrink-0 text-sky-500" />
-                <span>Save Journey JSON</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => runExport(onCopyMermaid)}
-                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
-              >
-                <Copy className="h-3.5 w-3.5 shrink-0 text-amber-500" />
-                <span>Copy Mermaid Markdown</span>
-              </button>
-            </div>
-          )}
-        </div>
+          exporting={exporting}
+          exportProgress={exportProgress}
+          onExportSlidesPdf={onExportSlidesPdf}
+          onExportSlidesHtml={onExportSlidesHtml}
+          onExportVideo={onExportVideo}
+          onExportPng={onExportPng}
+          onExportPdf={onExportPdf}
+          onExportWhiteboard={onExportWhiteboard}
+          onExportJson={onExportJson}
+          onCopyMermaid={onCopyMermaid}
+        />
 
         <button
           type="button"

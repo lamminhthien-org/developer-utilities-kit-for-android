@@ -10,16 +10,19 @@ import {
   type DefaultEdgeOptions,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Camera, Clock, GitBranch, Loader2, Sparkles } from "lucide-react";
 import type { UiSnapshot } from "../../lib/types";
 import { useUiStore } from "../../store/ui";
 import { useUiJourneyStore } from "../../store/uiJourney";
 import { JourneyEdge } from "./JourneyEdge";
+import { JourneyEmptyState } from "./JourneyEmptyState";
+import { JourneyGuidelineView } from "./JourneyGuidelineView";
 import { JourneyHistoryModal } from "./JourneyHistoryModal";
 import { JourneyInspectorDrawer } from "./JourneyInspectorDrawer";
+import { JourneySlideViewer } from "./JourneySlideViewer";
 import { JourneyToolbar } from "./JourneyToolbar";
 import { LiveScreenRecorder } from "./LiveScreenRecorder";
 import { ScreenNode } from "./ScreenNode";
+import { buildJourneyGuide, type JourneyViewMode } from "./journeyGuide";
 import { buildEdgeMarker, getActionColor } from "./journeyTransition";
 import { useJourneyExports } from "./useJourneyExports";
 import { useJourneyPersistence } from "./useJourneyPersistence";
@@ -128,27 +131,58 @@ function JourneyCanvasInner({
   const exportsApi = useJourneyExports(handleFitView);
   const persistence = useJourneyPersistence(handleFitView);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<JourneyViewMode>("flowchart");
+  const [slideStartIndex, setSlideStartIndex] = useState(0);
+
+  const guide = useMemo(
+    () => buildJourneyGuide(journeyName, nodes, edges),
+    [journeyName, nodes, edges],
+  );
+
+  const handleOpenSlides = useCallback((slideIndex = 0) => {
+    setSlideStartIndex(slideIndex);
+    setViewMode("slides");
+  }, []);
+
+  const handleFocusInFlowchart = useCallback(
+    (nodeId: string, edgeId?: string | null) => {
+      setViewMode("flowchart");
+      if (edgeId) {
+        selectEdge(edgeId);
+      } else {
+        selectNode(nodeId);
+      }
+      handleFitView();
+    },
+    [selectEdge, selectNode, handleFitView],
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <JourneyToolbar
         activeSerial={activeSerial}
         hasNodes={nodes.length > 0}
+        viewMode={viewMode}
         journeyName={journeyName}
         historyCount={persistence.historyItems.length}
         nodeCount={nodes.length}
         edgeCount={edges.length}
         isBusy={recorder.isBusy}
         exporting={exportsApi.exporting}
+        exportProgress={exportsApi.exportProgress}
         settleDelayMs={settleDelayMs}
         mergeRevisitedScreens={mergeRevisitedScreens}
         drawBackEdges={drawBackEdges}
+        onChangeViewMode={setViewMode}
         onChangeJourneyName={setJourneyName}
         onOpenHistory={() => {
           void persistence.refreshHistory();
           setHistoryOpen(true);
         }}
-        onStartFresh={() => void recorder.handleStartFresh()}
+        onStartFresh={() => {
+          setViewMode("flowchart");
+          void recorder.handleStartFresh();
+        }}
         onSetSettleDelayMs={setSettleDelayMs}
         onToggleMergeRevisited={setMergeRevisitedScreens}
         onToggleDrawBackEdges={setDrawBackEdges}
@@ -157,6 +191,9 @@ function JourneyCanvasInner({
         onCopyMermaid={() => void exportsApi.handleCopyMermaid()}
         onExportPng={() => void exportsApi.handleExportPng()}
         onExportPdf={() => void exportsApi.handleExportPdf()}
+        onExportSlidesPdf={() => void exportsApi.handleExportSlidesPdf()}
+        onExportSlidesHtml={() => void exportsApi.handleExportSlidesHtml()}
+        onExportVideo={() => void exportsApi.handleExportVideo()}
         onExportWhiteboard={exportsApi.handleExportWhiteboard}
         onExportJson={exportsApi.handleExportJson}
         onImportJson={(f) => void exportsApi.handleImportJson(f)}
@@ -164,62 +201,45 @@ function JourneyCanvasInner({
       />
 
       {nodes.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 bg-white/60 p-8 text-center dark:border-zinc-800 dark:bg-zinc-900/40">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-            <GitBranch className="h-6 w-6" />
-          </div>
-          <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-            Interactive UI Journey Flowchart
-          </h2>
-          <p className="mt-1.5 max-w-md text-xs text-zinc-500 dark:text-zinc-400">
-            Capture your starting screen, then click buttons or drag to scroll
-            directly on the live preview. Each action captures coordinates,
-            XPath, and transitions into a labeled flowchart. Press{" "}
-            <strong className="text-amber-600 dark:text-amber-400">Back</strong>{" "}
-            anytime to return to a previous screen and branch into new paths.
-          </p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => void recorder.handleStartFresh()}
-              disabled={recorder.isBusy || !activeSerial}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-medium text-white shadow-sm hover:bg-emerald-500 disabled:opacity-50"
-            >
-              {recorder.isBusy ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Camera className="h-3.5 w-3.5" />
-              )}
-              Capture Start Screen
-            </button>
-            {inspectorSnapshot && (
-              <button
-                type="button"
-                onClick={() =>
-                  void recorder.handleSeedFromInspector(inspectorSnapshot)
-                }
-                disabled={recorder.isBusy}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                Use Current Inspector Snapshot
-              </button>
-            )}
-            {persistence.historyItems.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  void persistence.refreshHistory();
-                  setHistoryOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-              >
-                <Clock className="h-3.5 w-3.5 text-emerald-500" />
-                Open History ({persistence.historyItems.length})
-              </button>
-            )}
-          </div>
-        </div>
+        <JourneyEmptyState
+          activeSerial={activeSerial}
+          isBusy={recorder.isBusy}
+          inspectorSnapshot={inspectorSnapshot}
+          historyCount={persistence.historyItems.length}
+          onStartFresh={() => void recorder.handleStartFresh()}
+          onSeedFromInspector={(snap) =>
+            void recorder.handleSeedFromInspector(snap)
+          }
+          onOpenHistory={() => {
+            void persistence.refreshHistory();
+            setHistoryOpen(true);
+          }}
+        />
+      ) : viewMode === "guideline" ? (
+        <JourneyGuidelineView
+          guide={guide}
+          exporting={exportsApi.exporting}
+          exportProgress={exportsApi.exportProgress}
+          onChangeJourneyName={setJourneyName}
+          onUpdateNode={updateNodeData}
+          onUpdateEdge={updateEdgeData}
+          onOpenSlides={handleOpenSlides}
+          onFocusInFlowchart={handleFocusInFlowchart}
+          onExportSlidesPdf={() => void exportsApi.handleExportSlidesPdf()}
+          onExportSlidesHtml={() => void exportsApi.handleExportSlidesHtml()}
+          onExportVideo={() => void exportsApi.handleExportVideo()}
+        />
+      ) : viewMode === "slides" ? (
+        <JourneySlideViewer
+          guide={guide}
+          theme={theme}
+          initialSlideIndex={slideStartIndex}
+          exporting={exportsApi.exporting}
+          exportProgress={exportsApi.exportProgress}
+          onExportSlidesPdf={() => void exportsApi.handleExportSlidesPdf()}
+          onExportSlidesHtml={() => void exportsApi.handleExportSlidesHtml()}
+          onExportVideo={(sec) => void exportsApi.handleExportVideo(sec)}
+        />
       ) : (
         <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
           <LiveScreenRecorder

@@ -2,9 +2,15 @@ import { useCallback, useState } from "react";
 import { formatError, useUiStore } from "../../store/ui";
 import { useUiJourneyStore } from "../../store/uiJourney";
 import {
+  exportGuideSlidesHtml,
+  exportGuideSlidesPdf,
+  exportGuideVideo,
+} from "./journeyExportGuide";
+import {
   exportJourneyHighResPng,
   exportJourneyPdf,
 } from "./journeyExportVisual";
+import { buildJourneyGuide } from "./journeyGuide";
 import {
   buildJourneyExportFilename,
   buildJourneyMermaid,
@@ -16,6 +22,7 @@ export function useJourneyExports(onAfterImport: () => void) {
   const theme = useUiStore((s) => s.theme);
   const addToast = useUiStore((s) => s.addToast);
 
+  const journeyName = useUiJourneyStore((s) => s.journeyName);
   const nodes = useUiJourneyStore((s) => s.nodes);
   const edges = useUiJourneyStore((s) => s.edges);
   const currentScreenId = useUiJourneyStore((s) => s.currentScreenId);
@@ -24,6 +31,10 @@ export function useJourneyExports(onAfterImport: () => void) {
   const importJourney = useUiJourneyStore((s) => s.importJourney);
 
   const [exporting, setExporting] = useState(false);
+  const [exportProgress, setExportProgress] = useState<{
+    percent: number;
+    label: string;
+  } | null>(null);
 
   const handleCopyMermaid = useCallback(async () => {
     if (nodes.length === 0) return;
@@ -163,11 +174,106 @@ export function useJourneyExports(onAfterImport: () => void) {
     [importJourney, onAfterImport, addToast],
   );
 
+  const handleExportSlidesPdf = useCallback(async () => {
+    if (nodes.length === 0) return;
+    setExporting(true);
+    try {
+      const guide = buildJourneyGuide(journeyName, nodes, edges);
+      const file = await exportGuideSlidesPdf(
+        guide,
+        theme,
+        nodes,
+        currentScreenId,
+      );
+      addToast({
+        kind: "success",
+        title: "Exported Slide Deck (PDF)",
+        message: file,
+      });
+    } catch (err) {
+      addToast({
+        kind: "error",
+        title: "Slide PDF export failed",
+        message: formatError(err),
+      });
+    } finally {
+      setExporting(false);
+    }
+  }, [journeyName, nodes, edges, theme, currentScreenId, addToast]);
+
+  const handleExportSlidesHtml = useCallback(async () => {
+    if (nodes.length === 0) return;
+    setExporting(true);
+    try {
+      const guide = buildJourneyGuide(journeyName, nodes, edges);
+      const file = await exportGuideSlidesHtml(
+        guide,
+        theme,
+        nodes,
+        currentScreenId,
+      );
+      addToast({
+        kind: "success",
+        title: "Exported Interactive Slides (HTML)",
+        message: file,
+      });
+    } catch (err) {
+      addToast({
+        kind: "error",
+        title: "HTML slides export failed",
+        message: formatError(err),
+      });
+    } finally {
+      setExporting(false);
+    }
+  }, [journeyName, nodes, edges, theme, currentScreenId, addToast]);
+
+  const handleExportVideo = useCallback(
+    async (secondsPerStep = 3) => {
+      if (nodes.length === 0) return;
+      setExporting(true);
+      setExportProgress({ percent: 0, label: "Preparing video…" });
+      try {
+        const guide = buildJourneyGuide(journeyName, nodes, edges);
+        const file = await exportGuideVideo(
+          guide,
+          theme,
+          nodes,
+          currentScreenId,
+          {
+            secondsPerStep,
+            onProgress: (percent, label) =>
+              setExportProgress({ percent, label }),
+          },
+        );
+        addToast({
+          kind: "success",
+          title: "Exported Video Guideline (WebM)",
+          message: file,
+        });
+      } catch (err) {
+        addToast({
+          kind: "error",
+          title: "Video export failed",
+          message: formatError(err),
+        });
+      } finally {
+        setExporting(false);
+        setExportProgress(null);
+      }
+    },
+    [journeyName, nodes, edges, theme, currentScreenId, addToast],
+  );
+
   return {
     exporting,
+    exportProgress,
     handleCopyMermaid,
     handleExportPng,
     handleExportPdf,
+    handleExportSlidesPdf,
+    handleExportSlidesHtml,
+    handleExportVideo,
     handleExportWhiteboard,
     handleExportJson,
     handleImportJson,
