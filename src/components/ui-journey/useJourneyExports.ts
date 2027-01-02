@@ -5,7 +5,10 @@ import {
   exportJourneyHighResPng,
   exportJourneyPdf,
 } from "./journeyExportVisual";
-import { buildJourneyMermaid } from "./journeyIo";
+import {
+  buildJourneyExportFilename,
+  buildJourneyMermaid,
+} from "./journeyIo";
 import { exportJourneyWhiteboard } from "./journeyWhiteboard";
 import type { JourneyExportPayload } from "./types";
 
@@ -41,7 +44,12 @@ export function useJourneyExports(onAfterImport: () => void) {
     if (nodes.length === 0) return;
     setExporting(true);
     try {
-      const file = await exportJourneyHighResPng(nodes, theme, 2);
+      const file = await exportJourneyHighResPng(
+        nodes,
+        theme,
+        2,
+        currentScreenId,
+      );
       addToast({ kind: "success", title: "Exported High-Res PNG", message: file });
     } catch (err) {
       addToast({
@@ -52,13 +60,13 @@ export function useJourneyExports(onAfterImport: () => void) {
     } finally {
       setExporting(false);
     }
-  }, [nodes, theme, addToast]);
+  }, [nodes, theme, currentScreenId, addToast]);
 
   const handleExportPdf = useCallback(async () => {
     if (nodes.length === 0) return;
     setExporting(true);
     try {
-      const file = await exportJourneyPdf(nodes, edges, theme);
+      const file = await exportJourneyPdf(nodes, edges, theme, currentScreenId);
       addToast({ kind: "success", title: "Exported PDF Report", message: file });
     } catch (err) {
       addToast({
@@ -69,12 +77,12 @@ export function useJourneyExports(onAfterImport: () => void) {
     } finally {
       setExporting(false);
     }
-  }, [nodes, edges, theme, addToast]);
+  }, [nodes, edges, theme, currentScreenId, addToast]);
 
   const handleExportWhiteboard = useCallback(() => {
     if (nodes.length === 0) return;
     try {
-      const file = exportJourneyWhiteboard(nodes, edges);
+      const file = exportJourneyWhiteboard(nodes, edges, currentScreenId);
       addToast({
         kind: "success",
         title: "Exported Excalidraw Whiteboard",
@@ -87,7 +95,7 @@ export function useJourneyExports(onAfterImport: () => void) {
         message: formatError(err),
       });
     }
-  }, [nodes, edges, addToast]);
+  }, [nodes, edges, currentScreenId, addToast]);
 
   const handleExportJson = useCallback(() => {
     if (nodes.length === 0) return;
@@ -106,14 +114,20 @@ export function useJourneyExports(onAfterImport: () => void) {
       });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+      const filename = buildJourneyExportFilename(nodes, "json", {
+        currentScreenId,
+      });
       a.href = url;
-      a.download = `ui-journey-${stamp}.json`;
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      addToast({ kind: "success", title: "Journey exported to JSON" });
+      addToast({
+        kind: "success",
+        title: "Journey exported to JSON",
+        message: filename,
+      });
     } catch (err) {
       addToast({
         kind: "error",

@@ -2,6 +2,7 @@ import { getNodesBounds, getViewportForBounds } from "@xyflow/react";
 import { toPng } from "html-to-image";
 import { jsPDF } from "jspdf";
 import { shortClassName } from "../ui-inspector/treeUtils";
+import { buildJourneyExportFilename } from "./journeyIo";
 import type { JourneyEdge, JourneyNode } from "./types";
 
 function triggerDownload(url: string, filename: string) {
@@ -11,10 +12,6 @@ function triggerDownload(url: string, filename: string) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-}
-
-function makeTimestamp(): string {
-  return new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 }
 
 export async function renderJourneyPngDataUrl(
@@ -75,9 +72,13 @@ export async function exportJourneyHighResPng(
   nodes: JourneyNode[],
   theme: "light" | "dark",
   pixelRatio = 2,
+  currentScreenId?: string | null,
 ): Promise<string> {
   const { dataUrl } = await renderJourneyPngDataUrl(nodes, theme, pixelRatio);
-  const filename = `ui-journey-${makeTimestamp()}-hd.png`;
+  const filename = buildJourneyExportFilename(nodes, "png", {
+    currentScreenId,
+    suffix: "-hd",
+  });
   triggerDownload(dataUrl, filename);
   return filename;
 }
@@ -86,6 +87,7 @@ export async function exportJourneyPdf(
   nodes: JourneyNode[],
   edges: JourneyEdge[],
   theme: "light" | "dark",
+  currentScreenId?: string | null,
 ): Promise<string> {
   const { dataUrl, width, height } = await renderJourneyPngDataUrl(
     nodes,
@@ -224,7 +226,9 @@ export async function exportJourneyPdf(
     }
   }
 
-  const filename = `ui-journey-${makeTimestamp()}.pdf`;
+  const filename = buildJourneyExportFilename(nodes, "pdf", {
+    currentScreenId,
+  });
   pdf.save(filename);
   return filename;
 }

@@ -1,3 +1,4 @@
+import { buildJourneyExportFilename } from "./journeyIo";
 import { getActionColor } from "./journeyTransition";
 import type { JourneyEdge, JourneyNode } from "./types";
 
@@ -268,14 +269,16 @@ export function buildExcalidrawPayload(
 export function exportJourneyWhiteboard(
   nodes: JourneyNode[],
   edges: JourneyEdge[],
+  currentScreenId?: string | null,
 ): string {
   const payload = buildExcalidrawPayload(nodes, edges);
   const blob = new Blob([JSON.stringify(payload)], {
     type: "application/json",
   });
   const url = URL.createObjectURL(blob);
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-  const filename = `ui-journey-${stamp}.excalidraw`;
+  const filename = buildJourneyExportFilename(nodes, "excalidraw", {
+    currentScreenId,
+  });
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;

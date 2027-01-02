@@ -5,6 +5,57 @@ import {
 } from "./journeyUtils";
 import type { JourneyEdge, JourneyExportPayload, JourneyNode } from "./types";
 
+export function sanitizeFilenameSegment(value: string): string {
+  return value
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+export function resolveJourneyPackageName(
+  nodes: JourneyNode[],
+  currentScreenId?: string | null,
+): string | null {
+  const currentNode = currentScreenId
+    ? nodes.find((n) => n.id === currentScreenId)
+    : undefined;
+  const candidates = [
+    currentNode?.data.packageName,
+    nodes[0]?.data.packageName,
+    ...nodes.map((n) => n.data.packageName),
+    currentNode?.data.snapshot?.root?.packageName,
+    nodes[0]?.data.snapshot?.root?.packageName,
+  ];
+  for (const candidate of candidates) {
+    const trimmed = candidate?.trim();
+    if (trimmed) return trimmed;
+  }
+  return null;
+}
+
+export function buildJourneyExportFilename(
+  nodes: JourneyNode[],
+  extension: string,
+  options?: {
+    currentScreenId?: string | null;
+    suffix?: string;
+    timestamp?: string;
+  },
+): string {
+  const pkg = resolveJourneyPackageName(nodes, options?.currentScreenId);
+  const safePkg = pkg ? sanitizeFilenameSegment(pkg) : "";
+  const stamp =
+    options?.timestamp ??
+    new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const suffix = options?.suffix ?? "";
+  const ext = extension.startsWith(".") ? extension : `.${extension}`;
+  const parts = ["ui-journey"];
+  if (safePkg) parts.push(safePkg);
+  parts.push(stamp);
+  return `${parts.join("-")}${suffix}${ext}`;
+}
+
 export function sanitizeImportedJourney(payload: JourneyExportPayload): {
   nodes: JourneyNode[];
   edges: JourneyEdge[];
