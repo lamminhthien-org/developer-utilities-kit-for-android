@@ -18,6 +18,8 @@
     "@tauri-apps/plugin-opener": "^2",
     "@types/leaflet": "^1.9.23",
     "@xyflow/react": "^13.1.0",
+    "html-to-image": "^2.3.105",
+    "jspdf": "^4.2.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",

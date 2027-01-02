@@ -6,6 +6,7 @@ import {
   type EdgeProps,
 } from "@xyflow/react";
 import {
+  ArrowUpDown,
   CornerDownLeft,
   Home,
   Link2,
@@ -38,6 +39,7 @@ export const JourneyEdge = memo(function JourneyEdge({
   const actionType = data?.actionType ?? "tap";
   const isBack = actionType === "back";
   const isHome = actionType === "home";
+  const isScroll = actionType === "scroll";
   const isManual = actionType === "manual";
   const isSelfLoop = source === target;
 
@@ -95,8 +97,9 @@ export const JourneyEdge = memo(function JourneyEdge({
   const classTag = data?.elementMeta?.className
     ? shortClassName(data.elementMeta.className)
     : null;
-  const coordsText =
-    data?.x !== undefined && data?.y !== undefined
+  const coordsText = data?.scroll
+    ? `(${data.scroll.x1},${data.scroll.y1}) → (${data.scroll.x2},${data.scroll.y2})`
+    : data?.x !== undefined && data?.y !== undefined
       ? classTag
         ? `${classTag} · (${data.x}, ${data.y})`
         : `(${data.x}, ${data.y})`
@@ -137,9 +140,11 @@ export const JourneyEdge = memo(function JourneyEdge({
                   ? "border-amber-500/40 bg-amber-50/95 text-amber-900 hover:border-amber-500 dark:bg-zinc-900/95 dark:text-amber-300"
                   : isHome
                     ? "border-violet-500/40 bg-violet-50/95 text-violet-900 hover:border-violet-500 dark:bg-zinc-900/95 dark:text-violet-300"
-                    : isManual
-                      ? "border-sky-500/40 bg-sky-50/95 text-sky-900 hover:border-sky-500 dark:bg-zinc-900/95 dark:text-sky-300"
-                      : "border-emerald-500/40 bg-white/95 text-zinc-800 hover:border-emerald-500 dark:bg-zinc-900/95 dark:text-zinc-100"
+                    : isScroll
+                      ? "border-cyan-500/40 bg-cyan-50/95 text-cyan-900 hover:border-cyan-500 dark:bg-zinc-900/95 dark:text-cyan-300"
+                      : isManual
+                        ? "border-sky-500/40 bg-sky-50/95 text-sky-900 hover:border-sky-500 dark:bg-zinc-900/95 dark:text-sky-300"
+                        : "border-emerald-500/40 bg-white/95 text-zinc-800 hover:border-emerald-500 dark:bg-zinc-900/95 dark:text-zinc-100"
             }`}
           >
             <div className="flex items-center gap-1 font-medium">
@@ -149,9 +154,11 @@ export const JourneyEdge = memo(function JourneyEdge({
                     ? "bg-amber-500"
                     : isHome
                       ? "bg-violet-500"
-                      : isManual
-                        ? "bg-sky-500"
-                        : "bg-emerald-600"
+                      : isScroll
+                        ? "bg-cyan-600"
+                        : isManual
+                          ? "bg-sky-500"
+                          : "bg-emerald-600"
                 }`}
               >
                 {data?.stepNumber ?? "?"}
@@ -160,6 +167,8 @@ export const JourneyEdge = memo(function JourneyEdge({
                 <CornerDownLeft className="h-3 w-3 shrink-0 text-amber-500" />
               ) : isHome ? (
                 <Home className="h-3 w-3 shrink-0 text-violet-500" />
+              ) : isScroll ? (
+                <ArrowUpDown className="h-3 w-3 shrink-0 text-cyan-500" />
               ) : isManual ? (
                 <Link2 className="h-3 w-3 shrink-0 text-sky-500" />
               ) : (

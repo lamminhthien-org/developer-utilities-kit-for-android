@@ -10,6 +10,7 @@ import {
   type RecordTransitionResult,
 } from "../components/ui-journey/journeyTransition";
 import { sanitizeImportedJourney } from "../components/ui-journey/journeyIo";
+import { setLastActiveJourneyId } from "../components/ui-journey/journeyStorage";
 import {
   autoLayoutJourneyGraph,
   collapseStackDuplicates,
@@ -25,6 +26,9 @@ import type {
 } from "../components/ui-journey/types";
 
 interface UiJourneyState {
+  journeyId: string | null;
+  journeyName: string;
+  journeyCreatedAt: string | null;
   nodes: JourneyNode[];
   edges: JourneyEdge[];
   currentScreenId: string | null;
@@ -62,6 +66,13 @@ interface UiJourneyState {
   setSettleDelayMs: (ms: number) => void;
   setMergeRevisitedScreens: (enabled: boolean) => void;
   setDrawBackEdges: (enabled: boolean) => void;
+  setJourneyName: (name: string) => void;
+  loadSavedJourney: (
+    id: string,
+    name: string,
+    createdAt: string,
+    payload: JourneyExportPayload,
+  ) => void;
   autoLayout: () => void;
   importJourney: (payload: JourneyExportPayload) => void;
   resetJourney: () => void;
@@ -136,6 +147,9 @@ function removeEdgesAndCleanup(
 }
 
 export const useUiJourneyStore = create<UiJourneyState>((set, get) => ({
+  journeyId: null,
+  journeyName: "",
+  journeyCreatedAt: null,
   nodes: [],
   edges: [],
   currentScreenId: null,
@@ -196,7 +210,17 @@ export const useUiJourneyStore = create<UiJourneyState>((set, get) => ({
 
   startJourney: (snapshot, topActivity) => {
     const node = createInitialScreenNode(snapshot, topActivity);
+    const now = new Date();
+    const stamp = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const journeyId = `jny-${Date.now().toString(36)}`;
+    const appShort = topActivity?.packageName?.split(".").pop();
+    const defaultName = appShort
+      ? `${appShort} · ${node.data.title} (${stamp})`
+      : `${node.data.title} Journey (${stamp})`;
     set({
+      journeyId,
+      journeyName: defaultName,
+      journeyCreatedAt: now.toISOString(),
       nodes: [node],
       edges: [],
       currentScreenId: node.id,
@@ -309,15 +333,14 @@ export const useUiJourneyStore = create<UiJourneyState>((set, get) => ({
   setMergeRevisitedScreens: (mergeRevisitedScreens) =>
     set({ mergeRevisitedScreens }),
   setDrawBackEdges: (drawBackEdges) => set({ drawBackEdges }),
+  setJourneyName: (journeyName) => set({ journeyName }),
 
-  autoLayout: () =>
-    set((state) => ({
-      nodes: autoLayoutJourneyGraph(state.nodes, state.edges),
-    })),
-
-  importJourney: (payload) => {
+  loadSavedJourney: (id, name, createdAt, payload) => {
     const clean = sanitizeImportedJourney(payload);
     set({
+      journeyId: id,
+      journeyName: name,
+      journeyCreatedAt: createdAt,
       nodes: markCurrentScreen(clean.nodes, clean.currentScreenId),
       edges: clean.edges,
       currentScreenId: clean.currentScreenId,
@@ -328,8 +351,35 @@ export const useUiJourneyStore = create<UiJourneyState>((set, get) => ({
     });
   },
 
-  resetJourney: () =>
+  autoLayout: () =>
+    set((state) => ({
+      nodes: autoLayoutJourneyGraph(state.nodes, state.edges),
+    })),
+
+  importJourney: (payload) => {
+    const clean = sanitizeImportedJourney(payload);
+    const now = new Date();
+    const stamp = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     set({
+      journeyId: `jny-${Date.now().toString(36)}`,
+      journeyName: `Imported Journey (${stamp})`,
+      journeyCreatedAt: now.toISOString(),
+      nodes: markCurrentScreen(clean.nodes, clean.currentScreenId),
+      edges: clean.edges,
+      currentScreenId: clean.currentScreenId,
+      navigationStack: clean.navigationStack,
+      stepCounter: clean.stepCounter,
+      selectedNodeId: null,
+      selectedEdgeId: null,
+    });
+  },
+
+  resetJourney: () => {
+    setLastActiveJourneyId(null);
+    set({
+      journeyId: null,
+      journeyName: "",
+      journeyCreatedAt: null,
       nodes: [],
       edges: [],
       currentScreenId: null,
@@ -337,5 +387,6 @@ export const useUiJourneyStore = create<UiJourneyState>((set, get) => ({
       selectedNodeId: null,
       selectedEdgeId: null,
       stepCounter: 0,
-    }),
+    });
+  },
 }));

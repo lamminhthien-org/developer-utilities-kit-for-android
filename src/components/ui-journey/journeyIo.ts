@@ -107,8 +107,11 @@ export function buildJourneyMermaid(
 
   for (const e of edges) {
     const d = e.data;
-    const coords =
-      d?.x !== undefined && d?.y !== undefined ? ` (${d.x},${d.y})` : "";
+    const coords = d?.scroll
+      ? ` (${d.scroll.x1},${d.scroll.y1}->${d.scroll.x2},${d.scroll.y2})`
+      : d?.x !== undefined && d?.y !== undefined
+        ? ` (${d.x},${d.y})`
+        : "";
     const notePart = d?.note ? ` | ${esc(d.note)}` : "";
     const label = `#${d?.stepNumber ?? "?"} ${esc(d?.label ?? "Action")}${coords}${notePart}`;
     const arrow = d?.actionType === "back" ? "-.->" : "-->";
@@ -120,8 +123,11 @@ export function buildJourneyMermaid(
     const d = e.data;
     const src = nodes.find((n) => n.id === e.source)?.data.title ?? e.source;
     const tgt = nodes.find((n) => n.id === e.target)?.data.title ?? e.target;
-    const coords =
-      d?.x !== undefined && d?.y !== undefined ? ` at \`(${d.x}, ${d.y})\`` : "";
+    const coords = d?.scroll
+      ? ` swipe \`(${d.scroll.x1}, ${d.scroll.y1}) → (${d.scroll.x2}, ${d.scroll.y2})\` (${d.scroll.durationMs}ms)`
+      : d?.x !== undefined && d?.y !== undefined
+        ? ` at \`(${d.x}, ${d.y})\``
+        : "";
     const cls = d?.elementMeta?.className
       ? ` · \`${d.elementMeta.className}\``
       : "";

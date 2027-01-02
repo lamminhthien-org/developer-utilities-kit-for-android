@@ -12,6 +12,7 @@ import type {
   JourneyEdge,
   JourneyElementMeta,
   JourneyNode,
+  JourneyScrollData,
 } from "./types";
 
 export interface RecordTransitionInput {
@@ -24,6 +25,7 @@ export interface RecordTransitionInput {
   normX?: number;
   normY?: number;
   elementMeta?: JourneyElementMeta | null;
+  scroll?: JourneyScrollData | null;
   nextSnapshot: UiSnapshot;
   nextTopActivity: TopActivityInfo | null;
 }
@@ -50,6 +52,8 @@ export function getActionColor(actionType: JourneyActionType): string {
       return "#f59e0b";
     case "home":
       return "#8b5cf6";
+    case "scroll":
+      return "#06b6d4";
     case "manual":
       return "#0ea5e9";
     default:
@@ -253,16 +257,20 @@ export function applyTransitionToGraph(
         normX: input.normX,
         normY: input.normY,
         elementMeta: input.elementMeta ?? null,
+        scroll: input.scroll ?? null,
         createdAt: new Date().toISOString(),
       },
     };
     nextEdges.push(newEdge);
 
     if (
-      input.actionType === "tap" &&
-      input.x !== undefined &&
-      input.y !== undefined
+      (input.actionType === "tap" &&
+        input.x !== undefined &&
+        input.y !== undefined) ||
+      (input.actionType === "scroll" && input.scroll)
     ) {
+      const spotX = input.scroll ? input.scroll.x1 : input.x!;
+      const spotY = input.scroll ? input.scroll.y1 : input.y!;
       nextNodes = nextNodes.map((n) =>
         n.id === sourceId
           ? {
@@ -274,13 +282,14 @@ export function applyTransitionToGraph(
                   {
                     edgeId: edgeId!,
                     stepNumber: nextStep,
-                    x: input.x!,
-                    y: input.y!,
+                    x: spotX,
+                    y: spotY,
                     normX: input.normX ?? 0,
                     normY: input.normY ?? 0,
                     label: input.label,
                     targetScreenId: targetNodeId,
                     bounds: input.elementMeta?.bounds ?? null,
+                    scroll: input.scroll ?? null,
                   },
                 ],
               },

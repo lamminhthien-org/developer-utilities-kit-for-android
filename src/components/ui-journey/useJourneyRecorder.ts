@@ -4,7 +4,19 @@ import type { TopActivityInfo, UiSnapshot } from "../../lib/types";
 import { formatError, useUiStore } from "../../store/ui";
 import { useUiJourneyStore } from "../../store/uiJourney";
 import { deriveTapLabel } from "./journeyUtils";
-import type { JourneyElementMeta } from "./types";
+import type {
+  JourneyElementMeta,
+  JourneyScrollData,
+  ScrollDirection,
+} from "./types";
+
+const SCROLL_LABELS: Record<ScrollDirection, string> = {
+  down: "Scroll Down",
+  up: "Scroll Up",
+  left: "Swipe Left",
+  right: "Swipe Right",
+  custom: "Scroll / Swipe",
+};
 
 const KEYCODE_HOME = 3;
 const KEYCODE_BACK = 4;
@@ -156,6 +168,102 @@ export function useJourneyRecorder(activeSerial: string | null) {
     [activeSerial, addToast, recordTransition, settleDelayMs],
   );
 
+  const handleScrollOnScreen = useCallback(
+    async (scroll: JourneyScrollData, note?: string) => {
+      if (!activeSerial) {
+        addToast({
+          kind: "error",
+          title: "No device selected",
+          message: "Connect an Android device before scrolling.",
+        });
+        return false;
+      }
+
+      const sourceScreenId = useUiJourneyStore.getState().currentScreenId;
+      const label = SCROLL_LABELS[scroll.direction];
+      const cmd = `input swipe ${scroll.x1} ${scroll.y1} ${scroll.x2} ${scroll.y2} ${scroll.durationMs}`;
+
+      setBusyLabel(`${label}…`);
+      try {
+        const res = await api.runShellCommand(activeSerial, cmd);
+        if (!res.success) {
+          addToast({
+            kind: "error",
+            title: "Scroll failed",
+            message: res.message || res.stderr,
+          });
+          return false;
+        }
+
+        setBusyLabel("Waiting for transition…");
+        await sleep(settleDelayMs);
+
+        setBusyLabel("Capturing scrolled screen…");
+        const { snapshot, topActivity } =
+          await captureWithActivity(activeSerial);
+
+        const result = recordTransition({
+          sourceScreenId,
+          actionType: "scroll",
+          label,
+          note,
+          x: scroll.x1,
+          y: scroll.y1,
+          scroll,
+          nextSnapshot: snapshot,
+          nextTopActivity: topActivity,
+        });
+
+        addToast({
+          kind: "success",
+          title: result.reusedExisting
+            ? `${label} → existing screen`
+            : `Recorded "${label}"`,
+          message: `(${scroll.x1}, ${scroll.y1}) → (${scroll.x2}, ${scroll.y2})`,
+        });
+        return true;
+      } catch (err) {
+        addToast({
+          kind: "error",
+          title: "Failed to record scroll",
+          message: formatError(err),
+        });
+        return false;
+      } finally {
+        setBusyLabel(null);
+      }
+    },
+    [activeSerial, addToast, recordTransition, settleDelayMs],
+  );
+
+  const handleRerunScroll = useCallback(
+    async (scroll: JourneyScrollData, label: string) => {
+      if (!activeSerial) return;
+      setBusyLabel(`Running ${label}…`);
+      try {
+        const cmd = `input swipe ${scroll.x1} ${scroll.y1} ${scroll.x2} ${scroll.y2} ${scroll.durationMs}`;
+        const res = await api.runShellCommand(activeSerial, cmd);
+        if (res.success) {
+          addToast({
+            kind: "success",
+            title: `${label} (${scroll.x1},${scroll.y1} → ${scroll.x2},${scroll.y2})`,
+          });
+        } else {
+          addToast({ kind: "error", title: "Scroll failed", message: res.message });
+        }
+      } catch (err) {
+        addToast({
+          kind: "error",
+          title: "Scroll failed",
+          message: formatError(err),
+        });
+      } finally {
+        setBusyLabel(null);
+      }
+    },
+    [activeSerial, addToast],
+  );
+
   const handleHardwareKey = useCallback(
     async (actionType: "back" | "home", note?: string) => {
       if (!activeSerial) {
@@ -277,9 +385,11 @@ export function useJourneyRecorder(activeSerial: string | null) {
     handleStartFresh,
     handleSeedFromInspector,
     handleTapOnScreen,
+    handleScrollOnScreen,
     handleHardwareBack: (note?: string) => handleHardwareKey("back", note),
     handleHardwareHome: (note?: string) => handleHardwareKey("home", note),
     handleRecaptureCurrent,
     handleRetapCoords,
+    handleRerunScroll,
   };
 }

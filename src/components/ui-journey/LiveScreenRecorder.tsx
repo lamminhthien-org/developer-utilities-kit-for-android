@@ -4,27 +4,24 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
 } from "react";
-import {
-  CornerDownLeft,
-  Eye,
-  EyeOff,
-  Home,
-  Loader2,
-  MousePointerClick,
-  RefreshCw,
-  StickyNote,
-} from "lucide-react";
+import { Eye, EyeOff, Loader2, MousePointerClick } from "lucide-react";
 import type { UiNode } from "../../lib/types";
+import { useUiJourneyStore } from "../../store/uiJourney";
 import {
   findSmallestNodeAtPoint,
   flattenTree,
   shortClassName,
   shortResourceId,
 } from "../ui-inspector/treeUtils";
-import { useUiJourneyStore } from "../../store/uiJourney";
-import { HotspotOverlay } from "./HotspotOverlay";
+import { RecorderControls } from "./RecorderControls";
+import { RecorderSvgOverlay } from "./RecorderSvgOverlay";
 import { extractElementMeta, resolveSemanticNode } from "./journeyUtils";
-import type { JourneyElementMeta, JourneyNode } from "./types";
+import type {
+  JourneyElementMeta,
+  JourneyNode,
+  JourneyScrollData,
+  ScrollDirection,
+} from "./types";
 
 interface LiveScreenRecorderProps {
   activeSerial: string | null;
@@ -40,10 +37,34 @@ interface LiveScreenRecorderProps {
     elementMeta: JourneyElementMeta | null,
     note?: string,
   ) => Promise<boolean>;
+  onScroll: (scroll: JourneyScrollData, note?: string) => Promise<boolean>;
   onBack: (note?: string) => Promise<boolean>;
   onHome: (note?: string) => Promise<boolean>;
   onRefresh: () => void;
   onSelectStackNode: (nodeId: string) => void;
+}
+
+interface DevicePoint {
+  x: number;
+  y: number;
+  normX: number;
+  normY: number;
+  clientX: number;
+  clientY: number;
+}
+
+function classifySwipeDirection(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+): ScrollDirection {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  if (Math.abs(dy) >= Math.abs(dx)) {
+    return dy < 0 ? "down" : "up";
+  }
+  return dx < 0 ? "left" : "right";
 }
 
 export function LiveScreenRecorder({
@@ -53,17 +74,26 @@ export function LiveScreenRecorder({
   nodes,
   busyLabel,
   onTap,
+  onScroll,
   onBack,
   onHome,
   onRefresh,
   onSelectStackNode,
 }: LiveScreenRecorderProps) {
   const svgRef = useRef<SVGSVGElement>(null);
+  const dragStartRef = useRef<DevicePoint | null>(null);
   const selectedEdgeId = useUiJourneyStore((s) => s.selectedEdgeId);
+
   const [hoveredNode, setHoveredNode] = useState<UiNode | null>(null);
   const [cursorCoords, setCursorCoords] = useState<{ x: number; y: number } | null>(
     null,
   );
+  const [dragVector, setDragVector] = useState<{
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+  } | null>(null);
   const [lastTapPoint, setLastTapPoint] = useState<{ x: number; y: number } | null>(
     null,
   );
@@ -75,13 +105,14 @@ export function LiveScreenRecorder({
     () => flattenTree(snapshot?.root ?? null),
     [snapshot?.root],
   );
-
   const nodeTitleMap = useMemo(
     () => new Map(nodes.map((n) => [n.id, n.data.title])),
     [nodes],
   );
 
-  const getDeviceCoords = (e: ReactMouseEvent<SVGSVGElement>) => {
+  const getDeviceCoords = (
+    e: ReactMouseEvent<SVGSVGElement>,
+  ): DevicePoint | null => {
     const svg = svgRef.current;
     if (!svg || !snapshot || snapshot.screenWidth <= 0 || snapshot.screenHeight <= 0) {
       return null;
@@ -95,7 +126,17 @@ export function LiveScreenRecorder({
       y: Math.round(normY * snapshot.screenHeight),
       normX: Number(normX.toFixed(4)),
       normY: Number(normY.toFixed(4)),
+      clientX: e.clientX,
+      clientY: e.clientY,
     };
+  };
+
+  const handleMouseDown = (e: ReactMouseEvent<SVGSVGElement>) => {
+    if (busyLabel || !activeSerial || e.button !== 0) return;
+    const pt = getDeviceCoords(e);
+    if (!pt) return;
+    dragStartRef.current = pt;
+    setDragVector(null);
   };
 
   const handleMouseMove = (e: ReactMouseEvent<SVGSVGElement>) => {
@@ -103,34 +144,78 @@ export function LiveScreenRecorder({
     const pt = getDeviceCoords(e);
     if (!pt) return;
     setCursorCoords({ x: pt.x, y: pt.y });
+    const start = dragStartRef.current;
+    if (start) {
+      const dist = Math.hypot(
+        pt.clientX - start.clientX,
+        pt.clientY - start.clientY,
+      );
+      if (dist >= 14) {
+        setDragVector({ x1: start.x, y1: start.y, x2: pt.x, y2: pt.y });
+        setHoveredNode(null);
+        return;
+      }
+    }
     setHoveredNode(findSmallestNodeAtPoint(flatNodes, pt.x, pt.y));
   };
 
-  const handleClick = async (e: ReactMouseEvent<SVGSVGElement>) => {
-    if (busyLabel || !activeSerial) return;
-    const pt = getDeviceCoords(e);
-    if (!pt) return;
-    setLastTapPoint({ x: pt.x, y: pt.y });
+  const handleMouseUp = async (e: ReactMouseEvent<SVGSVGElement>) => {
+    const start = dragStartRef.current;
+    dragStartRef.current = null;
+    setDragVector(null);
+    if (!start || busyLabel || !activeSerial) return;
+    const end = getDeviceCoords(e) ?? start;
+    const clientDist = Math.hypot(
+      end.clientX - start.clientX,
+      end.clientY - start.clientY,
+    );
+
+    if (clientDist >= 18) {
+      const scroll: JourneyScrollData = {
+        x1: start.x,
+        y1: start.y,
+        x2: end.x,
+        y2: end.y,
+        durationMs: 350,
+        direction: classifySwipeDirection(start.x, start.y, end.x, end.y),
+      };
+      const ok = await onScroll(scroll, nextNote);
+      if (ok && nextNote) setNextNote("");
+      return;
+    }
+
+    setLastTapPoint({ x: end.x, y: end.y });
     const hit = resolveSemanticNode(
-      findSmallestNodeAtPoint(flatNodes, pt.x, pt.y),
+      findSmallestNodeAtPoint(flatNodes, end.x, end.y),
       nodeById,
       parentMap,
     );
     const meta = extractElementMeta(hit, nodeById, parentMap);
-    const ok = await onTap(pt.x, pt.y, pt.normX, pt.normY, meta, nextNote);
+    const ok = await onTap(end.x, end.y, end.normX, end.normY, meta, nextNote);
     setLastTapPoint(null);
-    if (ok && nextNote) {
-      setNextNote("");
-    }
-  };
-
-  const handlePressBack = async () => {
-    const ok = await onBack(nextNote);
     if (ok && nextNote) setNextNote("");
   };
 
-  const handlePressHome = async () => {
-    const ok = await onHome(nextNote);
+  const handleQuickScroll = async (
+    dir: Exclude<ScrollDirection, "custom">,
+  ) => {
+    if (!snapshot) return;
+    const w = snapshot.screenWidth || 1080;
+    const h = snapshot.screenHeight || 2400;
+    const cx = Math.round(w * 0.5);
+    const cy = Math.round(h * 0.5);
+    const coords =
+      dir === "down"
+        ? { x1: cx, y1: Math.round(h * 0.74), x2: cx, y2: Math.round(h * 0.28) }
+        : dir === "up"
+          ? { x1: cx, y1: Math.round(h * 0.28), x2: cx, y2: Math.round(h * 0.74) }
+          : dir === "left"
+            ? { x1: Math.round(w * 0.8), y1: cy, x2: Math.round(w * 0.2), y2: cy }
+            : { x1: Math.round(w * 0.2), y1: cy, x2: Math.round(w * 0.8), y2: cy };
+    const ok = await onScroll(
+      { ...coords, durationMs: 350, direction: dir },
+      nextNote,
+    );
     if (ok && nextNote) setNextNote("");
   };
 
@@ -138,7 +223,6 @@ export function LiveScreenRecorder({
 
   return (
     <div className="flex h-full w-[310px] shrink-0 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/70">
-      {/* Header */}
       <div className="flex items-center justify-between border-b border-zinc-200 px-3 py-2 dark:border-zinc-800">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
@@ -146,7 +230,7 @@ export function LiveScreenRecorder({
             <span className="truncate">{currentNode.data.title}</span>
           </div>
           <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
-            Click any button to tap &amp; draw next arrow
+            Click to tap · Drag to scroll / swipe
           </p>
         </div>
         <button
@@ -159,7 +243,6 @@ export function LiveScreenRecorder({
         </button>
       </div>
 
-      {/* Navigation Stack Breadcrumb */}
       {navigationStack.length > 0 && (
         <div className="flex items-center gap-1 overflow-x-auto border-b border-zinc-200 bg-zinc-50/80 px-2.5 py-1.5 text-[10px] dark:border-zinc-800 dark:bg-zinc-950/50">
           {navigationStack.map((id, idx) => {
@@ -184,7 +267,6 @@ export function LiveScreenRecorder({
         </div>
       )}
 
-      {/* Interactive Screen Canvas */}
       <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-zinc-100 p-2.5 dark:bg-zinc-950/90">
         <div
           className="relative max-h-full max-w-full overflow-hidden rounded-lg border border-zinc-300 bg-black shadow-md dark:border-zinc-700"
@@ -202,86 +284,31 @@ export function LiveScreenRecorder({
             className="block h-full w-full select-none object-contain"
           />
           {snapshot.screenWidth > 0 && snapshot.screenHeight > 0 && (
-            <svg
-              ref={svgRef}
-              viewBox={`0 0 ${snapshot.screenWidth} ${snapshot.screenHeight}`}
+            <RecorderSvgOverlay
+              svgRef={svgRef}
+              screenWidth={snapshot.screenWidth}
+              screenHeight={snapshot.screenHeight}
+              showBoxes={showBoxes}
+              flatNodes={flatNodes}
+              hotspots={currentNode.data.hotspots}
+              selectedEdgeId={selectedEdgeId}
+              hoveredNode={hoveredNode}
+              dragVector={dragVector}
+              lastTapPoint={lastTapPoint}
+              busy={Boolean(busyLabel)}
+              onMouseDown={handleMouseDown}
               onMouseMove={handleMouseMove}
+              onMouseUp={(e) => void handleMouseUp(e)}
               onMouseLeave={() => {
+                dragStartRef.current = null;
+                setDragVector(null);
                 setHoveredNode(null);
                 setCursorCoords(null);
               }}
-              onClick={(e) => void handleClick(e)}
-              className={`absolute inset-0 h-full w-full ${
-                busyLabel ? "cursor-wait" : "cursor-crosshair"
-              }`}
-            >
-              {showBoxes &&
-                flatNodes.map(({ node }) => {
-                  const b = node.bounds;
-                  if (!b || b.width <= 0 || b.height <= 0 || !node.clickable) {
-                    return null;
-                  }
-                  if (hoveredNode && node.id === hoveredNode.id) return null;
-                  return (
-                    <rect
-                      key={node.id}
-                      x={b.left}
-                      y={b.top}
-                      width={b.width}
-                      height={b.height}
-                      fill="transparent"
-                      stroke="rgba(16, 185, 129, 0.4)"
-                      strokeWidth={Math.max(1.5, snapshot.screenWidth / 600)}
-                    />
-                  );
-                })}
-
-              {/* Existing recorded hotspots on this screen */}
-              <HotspotOverlay
-                hotspots={currentNode.data.hotspots}
-                screenWidth={snapshot.screenWidth}
-                selectedEdgeId={selectedEdgeId}
-              />
-
-              {/* Active tap ripple indicator */}
-              {lastTapPoint && (
-                <g>
-                  <circle
-                    cx={lastTapPoint.x}
-                    cy={lastTapPoint.y}
-                    r={Math.max(36, snapshot.screenWidth / 22)}
-                    fill="rgba(16, 185, 129, 0.28)"
-                    stroke="#10b981"
-                    strokeWidth={Math.max(4, snapshot.screenWidth / 220)}
-                  />
-                  <circle
-                    cx={lastTapPoint.x}
-                    cy={lastTapPoint.y}
-                    r={Math.max(12, snapshot.screenWidth / 65)}
-                    fill="#10b981"
-                    stroke="#ffffff"
-                    strokeWidth={Math.max(3, snapshot.screenWidth / 300)}
-                  />
-                </g>
-              )}
-
-              {/* Hovered element highlight */}
-              {hoveredNode?.bounds && (
-                <rect
-                  x={hoveredNode.bounds.left}
-                  y={hoveredNode.bounds.top}
-                  width={hoveredNode.bounds.width}
-                  height={hoveredNode.bounds.height}
-                  fill="rgba(14, 165, 233, 0.2)"
-                  stroke="#0ea5e9"
-                  strokeWidth={Math.max(3, snapshot.screenWidth / 280)}
-                />
-              )}
-            </svg>
+            />
           )}
         </div>
 
-        {/* Busy overlay */}
         {busyLabel && (
           <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-center justify-center gap-2 rounded-lg bg-zinc-900/90 px-3 py-2 text-[11px] font-medium text-white shadow-lg ring-1 ring-emerald-500/40 backdrop-blur-sm">
             <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
@@ -289,83 +316,60 @@ export function LiveScreenRecorder({
           </div>
         )}
 
-        {/* Hover tooltip */}
-        {!busyLabel && (hoveredNode || cursorCoords) && (
+        {!busyLabel && (dragVector || hoveredNode || cursorCoords) && (
           <div className="pointer-events-none absolute bottom-2 left-2 right-2 truncate rounded-md bg-zinc-900/90 px-2 py-1 font-mono text-[10px] text-zinc-100 shadow">
-            {hoveredNode && (
+            {dragVector ? (
+              <span className="text-cyan-300">
+                Swipe ({dragVector.x1}, {dragVector.y1}) → ({dragVector.x2},{" "}
+                {dragVector.y2})
+              </span>
+            ) : (
               <>
-                <span className="text-sky-400">
-                  {shortClassName(hoveredNode.className)}
-                </span>
-                {hoveredNode.text && (
-                  <span className="ml-1.5 text-emerald-300">
-                    &ldquo;{hoveredNode.text}&rdquo;
-                  </span>
+                {hoveredNode && (
+                  <>
+                    <span className="text-sky-400">
+                      {shortClassName(hoveredNode.className)}
+                    </span>
+                    {hoveredNode.text && (
+                      <span className="ml-1.5 text-emerald-300">
+                        &ldquo;{hoveredNode.text}&rdquo;
+                      </span>
+                    )}
+                    {!hoveredNode.text && hoveredNode.resourceId && (
+                      <span className="ml-1.5 text-emerald-300">
+                        #{shortResourceId(hoveredNode.resourceId)}
+                      </span>
+                    )}
+                  </>
                 )}
-                {!hoveredNode.text && hoveredNode.resourceId && (
-                  <span className="ml-1.5 text-emerald-300">
-                    #{shortResourceId(hoveredNode.resourceId)}
+                {cursorCoords && (
+                  <span className="ml-1.5 text-zinc-400">
+                    ({cursorCoords.x}, {cursorCoords.y})
                   </span>
                 )}
               </>
-            )}
-            {cursorCoords && (
-              <span className="ml-1.5 text-zinc-400">
-                ({cursorCoords.x}, {cursorCoords.y})
-              </span>
             )}
           </div>
         )}
       </div>
 
-      {/* Next-step note input + Hardware Navigation Controls */}
-      <div className="space-y-2 border-t border-zinc-200 p-2.5 dark:border-zinc-800">
-        <div className="relative">
-          <StickyNote className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-amber-500" />
-          <input
-            type="text"
-            value={nextNote}
-            onChange={(e) => setNextNote(e.target.value)}
-            placeholder="Optional note for next tap / Back…"
-            className="w-full rounded-lg border border-zinc-200 bg-zinc-50 py-1.5 pl-7 pr-2.5 text-[11px] text-zinc-800 outline-none focus:border-emerald-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
-          />
-        </div>
-
-        <div className="grid grid-cols-3 gap-1.5">
-          <button
-            type="button"
-            disabled={Boolean(busyLabel) || !activeSerial}
-            onClick={() => void handlePressBack()}
-            className="inline-flex items-center justify-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-[11px] font-medium text-amber-700 transition-colors hover:bg-amber-500/20 disabled:opacity-45 dark:text-amber-400"
-            title="Send Android Back (KEYCODE_BACK) & return to previous screen node"
-          >
-            <CornerDownLeft className="h-3.5 w-3.5" />
-            Back
-          </button>
-
-          <button
-            type="button"
-            disabled={Boolean(busyLabel) || !activeSerial}
-            onClick={() => void handlePressHome()}
-            className="inline-flex items-center justify-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-50 disabled:opacity-45 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
-            title="Send Android Home (KEYCODE_HOME)"
-          >
-            <Home className="h-3.5 w-3.5" />
-            Home
-          </button>
-
-          <button
-            type="button"
-            disabled={Boolean(busyLabel) || !activeSerial}
-            onClick={onRefresh}
-            className="inline-flex items-center justify-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-50 disabled:opacity-45 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
-            title="Re-capture current device screen without adding a step"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Refresh
-          </button>
-        </div>
-      </div>
+      <RecorderControls
+        disabled={Boolean(busyLabel) || !activeSerial}
+        nextNote={nextNote}
+        onChangeNote={setNextNote}
+        onQuickScroll={(dir) => void handleQuickScroll(dir)}
+        onBack={() =>
+          void onBack(nextNote).then((ok) => {
+            if (ok && nextNote) setNextNote("");
+          })
+        }
+        onHome={() =>
+          void onHome(nextNote).then((ok) => {
+            if (ok && nextNote) setNextNote("");
+          })
+        }
+        onRefresh={onRefresh}
+      />
     </div>
   );
 }

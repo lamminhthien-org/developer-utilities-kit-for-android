@@ -26,17 +26,47 @@ export function HotspotOverlay({
     <>
       {hotspots.map((spot) => {
         const active = selectedEdgeId === spot.edgeId;
-        const fillColor = active ? "#0ea5e9" : "#10b981";
+        const isScroll = Boolean(spot.scroll);
+        const fillColor = active
+          ? "#0ea5e9"
+          : isScroll
+            ? "#06b6d4"
+            : "#10b981";
         const glowColor = active
           ? "rgba(14, 165, 233, 0.35)"
-          : "rgba(16, 185, 129, 0.3)";
+          : isScroll
+            ? "rgba(6, 182, 212, 0.32)"
+            : "rgba(16, 185, 129, 0.3)";
         const boxFill = active
           ? "rgba(14, 165, 233, 0.28)"
           : "rgba(16, 185, 129, 0.2)";
         const b = spot.bounds;
+        const s = spot.scroll;
 
         return (
           <g key={spot.edgeId}>
+            {s && (
+              <>
+                <line
+                  x1={s.x1}
+                  y1={s.y1}
+                  x2={s.x2}
+                  y2={s.y2}
+                  stroke={fillColor}
+                  strokeWidth={active ? strokeW * 1.5 : strokeW * 1.2}
+                  strokeDasharray={`${r * 0.6} ${r * 0.4}`}
+                  strokeLinecap="round"
+                />
+                <circle
+                  cx={s.x2}
+                  cy={s.y2}
+                  r={r * 0.55}
+                  fill={glowColor}
+                  stroke={fillColor}
+                  strokeWidth={strokeW}
+                />
+              </>
+            )}
             {b && b.width > 0 && b.height > 0 && (
               <rect
                 x={b.left}

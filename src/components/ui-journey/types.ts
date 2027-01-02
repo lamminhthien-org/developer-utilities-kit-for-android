@@ -1,7 +1,18 @@
 import type { Edge, Node } from "@xyflow/react";
 import type { UiBounds, UiSnapshot } from "../../lib/types";
 
-export type JourneyActionType = "tap" | "back" | "home" | "manual";
+export type JourneyActionType = "tap" | "scroll" | "back" | "home" | "manual";
+
+export type ScrollDirection = "up" | "down" | "left" | "right" | "custom";
+
+export interface JourneyScrollData {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  durationMs: number;
+  direction: ScrollDirection;
+}
 
 export interface JourneyElementMeta {
   text: string;
@@ -24,6 +35,7 @@ export interface JourneyHotspot {
   label: string;
   targetScreenId: string;
   bounds?: UiBounds | null;
+  scroll?: JourneyScrollData | null;
 }
 
 export interface JourneyScreenNodeData extends Record<string, unknown> {
@@ -48,6 +60,7 @@ export interface JourneyEdgeData extends Record<string, unknown> {
   normX?: number;
   normY?: number;
   elementMeta?: JourneyElementMeta | null;
+  scroll?: JourneyScrollData | null;
   createdAt: string;
 }
 
