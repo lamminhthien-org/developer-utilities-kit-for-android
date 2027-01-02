@@ -1,5 +1,24 @@
 # Release Notes — Developer Utilities Kit for Android
 
+## v0.7.1 — Pin Running App Package Name to User Journey Export Filenames
+
+**Date:** 2027-01-02
+
+### Highlights
+
+- **User Journey Export Filenames (`src/components/ui-journey/journeyIo.ts`, `journeyExportVisual.ts`, `journeyWhiteboard.ts`, `useJourneyExports.ts`)**:
+  - Pinned the running app's package name to exported User Journey filenames across **PNG** (`-hd.png`), **PDF** (`.pdf`), **Whiteboard** (`.excalidraw`), and **JSON** (`.json`) exports.
+  - Added shared helpers (`sanitizeFilenameSegment`, `resolveJourneyPackageName`, `buildJourneyExportFilename`) that resolve the package name from the current screen node, starting node, any captured node, or snapshot root, falling back cleanly when unavailable.
+  - Included the exported filename in the JSON export toast notification.
+- **Version Sync**:
+  - Bumped version to `0.7.1` across `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json`.
+
+### Verification
+
+- **Frontend build**: `npm run build` (`tsc && vite build`) passed.
+
+---
+
 ## v0.7.0 — Interactive UI User Journey Recorder, Visual Exports & Snapshot Performance
 
 **Date:** 2027-01-02
