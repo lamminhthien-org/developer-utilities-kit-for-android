@@ -1,5 +1,6 @@
 import type { TopActivityInfo, UiNode, UiSnapshot } from "../../lib/types";
 import {
+  buildXPath,
   flattenTree,
   shortClassName,
   shortResourceId,
@@ -25,31 +26,49 @@ export function resolveSemanticNode(
   parentMap: Map<string, string | null>,
 ): UiNode | null {
   if (!node) return null;
-  if (node.text.trim() || node.contentDesc.trim()) return node;
+  if (node.clickable && (node.contentDesc.trim() || node.resourceId.trim() || node.text.trim())) {
+    return node;
+  }
   let cur: UiNode | null = node;
-  for (let depth = 0; depth < 3 && cur; depth++) {
+  let fallbackWithLabel: UiNode | null =
+    node.text.trim() || node.contentDesc.trim() || node.resourceId.trim()
+      ? node
+      : null;
+
+  for (let depth = 0; depth < 4 && cur; depth++) {
     const parentId = parentMap.get(cur.id);
     const parent = parentId ? (nodeById.get(parentId) ?? null) : null;
     if (!parent) break;
-    if (parent.text.trim() || parent.contentDesc.trim()) {
-      return {
-        ...node,
-        text: parent.text || node.text,
-        contentDesc: parent.contentDesc || node.contentDesc,
-      };
+    const hasIdent = Boolean(
+      parent.contentDesc.trim() || parent.resourceId.trim() || parent.text.trim(),
+    );
+    if (parent.clickable && hasIdent) {
+      return parent;
+    }
+    if (!fallbackWithLabel && hasIdent) {
+      fallbackWithLabel = parent;
     }
     cur = parent;
   }
-  return node;
+  return fallbackWithLabel ?? node;
 }
 
-export function extractElementMeta(node: UiNode | null): JourneyElementMeta | null {
+export function extractElementMeta(
+  node: UiNode | null,
+  nodeById?: Map<string, UiNode>,
+  parentMap?: Map<string, string | null>,
+): JourneyElementMeta | null {
   if (!node) return null;
+  const xpath =
+    nodeById && parentMap ? buildXPath(node, nodeById, parentMap) : "";
   return {
     text: node.text.trim(),
     resourceId: node.resourceId.trim(),
     contentDesc: node.contentDesc.trim(),
     className: node.className.trim(),
+    packageName: node.packageName.trim(),
+    boundsRaw: node.boundsRaw.trim(),
+    xpath,
     bounds: node.bounds,
   };
 }

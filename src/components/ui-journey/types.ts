@@ -8,6 +8,9 @@ export interface JourneyElementMeta {
   resourceId: string;
   contentDesc: string;
   className: string;
+  packageName?: string;
+  boundsRaw?: string;
+  xpath: string;
   bounds: UiBounds | null;
 }
 

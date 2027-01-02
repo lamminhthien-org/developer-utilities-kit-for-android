@@ -122,9 +122,15 @@ export function buildJourneyMermaid(
     const tgt = nodes.find((n) => n.id === e.target)?.data.title ?? e.target;
     const coords =
       d?.x !== undefined && d?.y !== undefined ? ` at \`(${d.x}, ${d.y})\`` : "";
+    const cls = d?.elementMeta?.className
+      ? ` · \`${d.elementMeta.className}\``
+      : "";
+    const xpath = d?.elementMeta?.xpath
+      ? ` · XPath: \`${d.elementMeta.xpath}\``
+      : "";
     const note = d?.note ? ` — **Note:** ${d.note}` : "";
     lines.push(
-      `- **#${d?.stepNumber ?? "?"}** [${d?.actionType ?? "tap"}] **${src}** → **${tgt}**: \`${d?.label ?? ""}\`${coords}${note}`,
+      `- **#${d?.stepNumber ?? "?"}** [${d?.actionType ?? "tap"}] **${src}** → **${tgt}**: \`${d?.label ?? ""}\`${coords}${cls}${xpath}${note}`,
     );
   }
 

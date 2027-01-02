@@ -23,8 +23,8 @@ import {
 } from "../ui-inspector/treeUtils";
 import { useUiJourneyStore } from "../../store/uiJourney";
 import { HotspotOverlay } from "./HotspotOverlay";
-import { resolveSemanticNode } from "./journeyUtils";
-import type { JourneyNode } from "./types";
+import { extractElementMeta, resolveSemanticNode } from "./journeyUtils";
+import type { JourneyElementMeta, JourneyNode } from "./types";
 
 interface LiveScreenRecorderProps {
   activeSerial: string | null;
@@ -37,7 +37,7 @@ interface LiveScreenRecorderProps {
     y: number,
     normX: number,
     normY: number,
-    hitNode: UiNode | null,
+    elementMeta: JourneyElementMeta | null,
     note?: string,
   ) => Promise<boolean>;
   onBack: (note?: string) => Promise<boolean>;
@@ -116,7 +116,8 @@ export function LiveScreenRecorder({
       nodeById,
       parentMap,
     );
-    const ok = await onTap(pt.x, pt.y, pt.normX, pt.normY, hit, nextNote);
+    const meta = extractElementMeta(hit, nodeById, parentMap);
+    const ok = await onTap(pt.x, pt.y, pt.normX, pt.normY, meta, nextNote);
     setLastTapPoint(null);
     if (ok && nextNote) {
       setNextNote("");

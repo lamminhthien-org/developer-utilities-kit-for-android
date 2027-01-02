@@ -1,4 +1,5 @@
 import {
+  Copy,
   Crosshair,
   GitBranch,
   MousePointerClick,
@@ -8,6 +9,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { useUiStore } from "../../store/ui";
+import { shortClassName } from "../ui-inspector/treeUtils";
 import type { JourneyEdge, JourneyNode } from "./types";
 
 interface JourneyInspectorDrawerProps {
@@ -44,6 +47,17 @@ export function JourneyInspectorDrawer({
   onSelectEdge,
 }: JourneyInspectorDrawerProps) {
   if (!selectedNode && !selectedEdge) return null;
+
+  const addToast = useUiStore.getState().addToast;
+  const handleCopyText = async (label: string, value: string) => {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      addToast({ kind: "success", title: `Copied ${label}` });
+    } catch {
+      addToast({ kind: "error", title: `Failed to copy ${label}` });
+    }
+  };
 
   const findTitle = (id: string) =>
     nodes.find((n) => n.id === id)?.data.title ?? id;
@@ -247,6 +261,56 @@ export function JourneyInspectorDrawer({
                         </span>
                       </div>
                     )}
+                  {selectedEdge.data.elementMeta?.className && (
+                    <div className="border-t border-zinc-200/70 pt-1 dark:border-zinc-800">
+                      <div className="text-[10px] text-zinc-500">Class / View</div>
+                      <div className="font-medium text-zinc-900 dark:text-zinc-100">
+                        {shortClassName(selectedEdge.data.elementMeta.className)}
+                      </div>
+                      <div className="break-all font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
+                        {selectedEdge.data.elementMeta.className}
+                      </div>
+                    </div>
+                  )}
+                  {selectedEdge.data.elementMeta?.xpath && (
+                    <div className="border-t border-zinc-200/70 pt-1 dark:border-zinc-800">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] text-zinc-500">XPath</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleCopyText(
+                              "XPath",
+                              selectedEdge.data!.elementMeta!.xpath,
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-[10px] font-medium text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400"
+                        >
+                          <Copy className="h-2.5 w-2.5" />
+                          Copy
+                        </button>
+                      </div>
+                      <div className="break-all font-mono text-[10px] text-emerald-700 dark:text-emerald-300">
+                        {selectedEdge.data.elementMeta.xpath}
+                      </div>
+                    </div>
+                  )}
+                  {selectedEdge.data.elementMeta?.contentDesc && (
+                    <div className="border-t border-zinc-200/70 pt-1 dark:border-zinc-800">
+                      <div className="text-[10px] text-zinc-500">Content Desc</div>
+                      <div className="text-zinc-800 dark:text-zinc-200">
+                        {selectedEdge.data.elementMeta.contentDesc}
+                      </div>
+                    </div>
+                  )}
+                  {selectedEdge.data.elementMeta?.boundsRaw && (
+                    <div className="flex justify-between border-t border-zinc-200/70 pt-1 dark:border-zinc-800">
+                      <span className="text-zinc-500">Bounds</span>
+                      <span className="font-mono text-[10px] text-zinc-700 dark:text-zinc-300">
+                        {selectedEdge.data.elementMeta.boundsRaw}
+                      </span>
+                    </div>
+                  )}
                   {selectedEdge.data.elementMeta?.resourceId && (
                     <div className="border-t border-zinc-200/70 pt-1 dark:border-zinc-800">
                       <div className="text-[10px] text-zinc-500">Resource ID</div>

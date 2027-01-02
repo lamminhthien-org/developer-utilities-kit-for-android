@@ -1,9 +1,10 @@
 import { useCallback, useState } from "react";
 import { api } from "../../lib/tauri";
-import type { TopActivityInfo, UiNode, UiSnapshot } from "../../lib/types";
+import type { TopActivityInfo, UiSnapshot } from "../../lib/types";
 import { formatError, useUiStore } from "../../store/ui";
 import { useUiJourneyStore } from "../../store/uiJourney";
-import { deriveTapLabel, extractElementMeta } from "./journeyUtils";
+import { deriveTapLabel } from "./journeyUtils";
+import type { JourneyElementMeta } from "./types";
 
 const KEYCODE_HOME = 3;
 const KEYCODE_BACK = 4;
@@ -85,7 +86,7 @@ export function useJourneyRecorder(activeSerial: string | null) {
       y: number,
       normX: number,
       normY: number,
-      hitNode: UiNode | null,
+      meta: JourneyElementMeta | null,
       note?: string,
     ) => {
       if (!activeSerial) {
@@ -98,7 +99,6 @@ export function useJourneyRecorder(activeSerial: string | null) {
       }
 
       const sourceScreenId = useUiJourneyStore.getState().currentScreenId;
-      const meta = extractElementMeta(hitNode);
       const label = deriveTapLabel(meta, x, y);
 
       setBusyLabel(`Tapping "${label}"…`);

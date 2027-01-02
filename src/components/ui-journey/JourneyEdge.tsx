@@ -13,6 +13,7 @@ import {
   StickyNote,
 } from "lucide-react";
 import { useUiJourneyStore } from "../../store/uiJourney";
+import { shortClassName } from "../ui-inspector/treeUtils";
 import { getActionColor } from "./journeyTransition";
 import type { JourneyEdge as JourneyEdgeType } from "./types";
 
@@ -91,9 +92,14 @@ export const JourneyEdge = memo(function JourneyEdge({
   }
 
   const strokeColor = isSelected ? "#0ea5e9" : getActionColor(actionType);
+  const classTag = data?.elementMeta?.className
+    ? shortClassName(data.elementMeta.className)
+    : null;
   const coordsText =
     data?.x !== undefined && data?.y !== undefined
-      ? `(${data.x}, ${data.y})`
+      ? classTag
+        ? `${classTag} · (${data.x}, ${data.y})`
+        : `(${data.x}, ${data.y})`
       : null;
 
   return (
