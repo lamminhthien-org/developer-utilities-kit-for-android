@@ -1,5 +1,32 @@
 # Release Notes — Developer Utilities Kit for Android
 
+## v0.7.0 — Interactive UI User Journey Recorder, Visual Exports & Snapshot Performance
+
+**Date:** 2027-01-02
+
+### Highlights
+
+- **Interactive React Flow User Journey Recorder (`src/components/ui-journey/`, `src/store/uiJourney.ts`, `src/pages/UiInspector.tsx`)**:
+  - Added an interactive **User Journey** mode inside the UI Layout Inspector powered by `@xyflow/react`, recording live screen-to-screen navigation flows as connected screen nodes and labeled transition edges.
+  - Captures **ViewGroup `className`**, **bounds**, and **XPath** metadata on every tap, displaying them on transition edges and inside the **Journey Inspector Drawer** (`EdgeMetadataCard`).
+  - Added **scroll action recording** (`RecorderControls`, `RecorderSvgOverlay`, `LiveScreenRecorder`), enabling directional swipes/scrolls to be captured alongside taps in user journeys.
+  - Added **PNG, PDF, and Whiteboard export** (`journeyExportVisual.ts`, `journeyWhiteboard.ts`, `useJourneyExports.ts`, powered by `html-to-image` and `jspdf`) plus JSON import/export (`journeyIo.ts`).
+  - Added **IndexedDB journey history & cleanup** (`journeyStorage.ts`, `useJourneyPersistence.ts`, `JourneyHistoryModal.tsx`) so recorded journeys persist across restarts with a built-in history manager.
+- **UI Snapshot & Top Activity Performance (`src-tauri/src/adb/ui_inspector/commands.rs`, `src-tauri/src/adb/intents/exec.rs`)**:
+  - Optimized UI hierarchy snapshot capture and top-resumed activity lookup for faster screen capture and smoother journey recording.
+- **Codebase Modularization & CI Maintenance (`AGENTS.md`, `src/`, `src-tauri/src/`, `.github/workflows/build.yml`)**:
+  - Refactored all oversized frontend and Rust backend files (>400 lines) into cohesive submodules and documented modularity guidelines in `AGENTS.md`.
+  - Updated Linux CI runner in `.github/workflows/build.yml` from `ubuntu-22.04` to `ubuntu-24.04` to resolve `ort-sys` / `libstdc++` linking compatibility.
+- **Version Sync**:
+  - Bumped version to `0.7.0` across `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json`.
+
+### Verification
+
+- **Frontend build**: `npm run build` (`tsc && vite build`) passed in 2.18s.
+- **Rust unit tests**: `cargo test --manifest-path src-tauri/Cargo.toml` passed (98 passed, 0 failed).
+
+---
+
 ## v0.6.0 — Connection Troubleshooter, Bundled ONNX OCR & Profiler Scroll Fix
 
 **Date:** 2026-12-31
