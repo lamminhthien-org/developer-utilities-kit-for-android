@@ -28,9 +28,9 @@ Lightweight, cross-platform Android Debug toolkit built with **Tauri v2**, **Rus
 | --- | --- |
 | ![Logcat & Crash Logs](docs/screenshots/ui_13_logcat_crashes.png) | ![Network Capture](docs/screenshots/ui_15_net_capture_mitmproxy.png) |
 
-| Network Throttle & Disconnect Simulator |
-| --- |
-| ![Network Throttle & Disconnect Simulator](docs/screenshots/ui_16_network_throttle.png) |
+| Network Throttle & Disconnect Simulator | UI Inspector — User Journey Flowchart (YouTube E2E) |
+| --- | --- |
+| ![Network Throttle & Disconnect Simulator](docs/screenshots/ui_16_network_throttle.png) | ![UI Inspector User Journey Flowchart](docs/screenshots/ui_18_ui_journey_youtube.png) |
 
 ### Screen Simulator — Real Device Testing (YouTube)
 
@@ -66,6 +66,7 @@ Applied live to `emulator-5554` using `wm size`, `wm density`, and Android cutou
 - **Network, Interactive Map Mock GPS & Timezone** — Toggles Wi-Fi/data/airplane mode, sets HTTP proxy, picks mock GPS coordinates on a Leaflet map with OpenStreetMap search dropdown and custom lat/lng/alt, and changes device timezone.
 - **Built-in Network Capture Proxy** — Pure-Rust HTTP/HTTPS forward proxy (`0.0.0.0:<port>`) with one-click device proxy setup (LAN, emulator `10.0.2.2`, or `adb reverse`), live request table, filtering, JSON export, full HTTP header/body previews, HTTPS `CONNECT` tunnel metadata (host, duration, bytes), and a copyable debug `network_security_config.xml` note.
 - **React Native & Metro Debug** — Probes Metro bundler status, runs `adb reverse`, reloads/opens dev menu, captures live `logcat` console logs, and extracts HTTP/network entries from OkHttp & `ReactNativeJS`.
+- **UI Layout Inspector & User Journey Flowchart** — Captures live Android view hierarchies (`uiautomator dump`) with screenshot overlays, OCR text mapping, and an interactive React Flow **User Journey** recorder that taps elements on-device, pins coordinates, draws multi-branch screen transitions & Back-return arrows, supports per-screen/per-step notes, Auto Layout, Mermaid export, and JSON save/load.
 - **Macro Engine** — Records `getevent` touch streams, parses raw logs into reusable actions, saves/loads JSON scripts, and plays macros back with progress events.
 
 ## Architecture

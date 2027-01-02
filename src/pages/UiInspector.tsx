@@ -2,6 +2,8 @@ import { useState } from "react";
 import {
   Camera,
   FolderTree,
+  GitBranch,
+  Layers,
   Loader2,
   ScanText,
   Smartphone,
@@ -15,10 +17,16 @@ import { OcrListPanel } from "../components/ui-inspector/OcrListPanel";
 import { ScreenCanvasPanel } from "../components/ui-inspector/ScreenCanvasPanel";
 import { useInspectorActions } from "../components/ui-inspector/useInspectorActions";
 import { useInspectorView } from "../components/ui-inspector/useInspectorView";
+import { UiJourneyWorkspace } from "../components/ui-journey/UiJourneyWorkspace";
 import { useDevicesStore } from "../store/devices";
+import { useUiJourneyStore } from "../store/uiJourney";
+
+type UiInspectorTab = "inspector" | "journey";
 
 export function UiInspectorPage() {
   const activeSerial = useDevicesStore((s) => s.activeSerial);
+  const journeyNodeCount = useUiJourneyStore((s) => s.nodes.length);
+  const [activeTab, setActiveTab] = useState<UiInspectorTab>("inspector");
   const [generatorOpen, setGeneratorOpen] = useState(false);
 
   const view = useInspectorView(activeSerial);
@@ -63,24 +71,69 @@ export function UiInspectorPage() {
   };
 
   return (
-    <div className="flex h-full min-w-0 flex-col gap-3 overflow-y-auto p-5">
-      <InspectorToolbar
-        activeSerial={activeSerial}
-        snapshot={view.snapshot}
-        debugFlags={view.debugFlags}
-        capturing={capturing}
-        scanningOcr={scanningOcr}
-        updatingFlags={updatingFlags}
-        onCapture={() => void handleCapture()}
-        onRunOcr={() => void handleRunOcr()}
-        onToggleLayoutBounds={() => void handleToggleLayoutBounds()}
-        onChangeOverdraw={(mode) => void handleChangeOverdraw(mode)}
-        onOpenGenerator={() => setGeneratorOpen(true)}
-        onCopyXml={() => void handleCopy("XML", view.snapshot?.rawXml ?? "")}
-        onExportXml={handleExportXml}
-      />
+    <div
+      className={`flex h-full min-w-0 flex-col gap-3 p-5 ${
+        activeTab === "journey" ? "overflow-hidden" : "overflow-y-auto"
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
+        <div className="inline-flex items-center gap-1 rounded-xl border border-zinc-200 bg-zinc-100/80 p-1 dark:border-zinc-800 dark:bg-zinc-900/80">
+          <button
+            type="button"
+            onClick={() => setActiveTab("inspector")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              activeTab === "inspector"
+                ? "bg-white text-zinc-900 shadow-sm ring-1 ring-zinc-200 dark:bg-zinc-800 dark:text-zinc-100 dark:ring-zinc-700"
+                : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" />
+            Layout Inspector
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("journey")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              activeTab === "journey"
+                ? "bg-white text-emerald-700 shadow-sm ring-1 ring-emerald-500/30 dark:bg-zinc-800 dark:text-emerald-400 dark:ring-emerald-500/40"
+                : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+            }`}
+          >
+            <GitBranch className="h-3.5 w-3.5" />
+            User Journey (Flow)
+            {journeyNodeCount > 0 && (
+              <span className="rounded-full bg-emerald-500/15 px-1.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                {journeyNodeCount}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
 
-      {!view.snapshot ? (
+      {activeTab === "journey" ? (
+        <UiJourneyWorkspace
+          activeSerial={activeSerial}
+          inspectorSnapshot={view.snapshot}
+        />
+      ) : (
+        <>
+          <InspectorToolbar
+            activeSerial={activeSerial}
+            snapshot={view.snapshot}
+            debugFlags={view.debugFlags}
+            capturing={capturing}
+            scanningOcr={scanningOcr}
+            updatingFlags={updatingFlags}
+            onCapture={() => void handleCapture()}
+            onRunOcr={() => void handleRunOcr()}
+            onToggleLayoutBounds={() => void handleToggleLayoutBounds()}
+            onChangeOverdraw={(mode) => void handleChangeOverdraw(mode)}
+            onOpenGenerator={() => setGeneratorOpen(true)}
+            onCopyXml={() => void handleCopy("XML", view.snapshot?.rawXml ?? "")}
+            onExportXml={handleExportXml}
+          />
+
+          {!view.snapshot ? (
         <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 bg-white/60 p-8 text-center dark:border-zinc-800 dark:bg-zinc-900/40">
           <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500">
             <Smartphone className="h-6 w-6" />
@@ -238,8 +291,10 @@ export function UiInspectorPage() {
           </div>
         </div>
       )}
+        </>
+      )}
 
-      {view.snapshot && (
+      {activeTab === "inspector" && view.snapshot && (
         <UiCodeGeneratorModal
           open={generatorOpen}
           snapshot={view.snapshot}

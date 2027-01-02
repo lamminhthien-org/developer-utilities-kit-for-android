@@ -32,3 +32,41 @@
 .dark .leaflet-tile-pane {
   filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%);
 }
+
+/* React Flow v13 light/dark palette alignment + WKWebView fallback */
+.react-flow {
+  --xy-background-color: #fafafa;
+  --xy-background-pattern-dots-color-default: #d4d4d8;
+  --xy-edge-stroke-default: #10b981;
+  --xy-controls-button-background-color: #ffffff;
+  --xy-controls-button-background-color-hover: #f4f4f5;
+  --xy-controls-button-color: #3f3f46;
+  --xy-controls-button-border-color: #e4e4e7;
+  --xy-minimap-background-color: #ffffff;
+  --xy-minimap-mask-background-color: rgba(244, 244, 245, 0.7);
+}
+
+.dark .react-flow {
+  --xy-background-color: #09090b;
+  --xy-background-pattern-dots-color-default: #27272a;
+  --xy-edge-stroke-default: #10b981;
+  --xy-controls-button-background-color: #18181b;
+  --xy-controls-button-background-color-hover: #27272a;
+  --xy-controls-button-color: #d4d4d8;
+  --xy-controls-button-border-color: #27272a;
+  --xy-minimap-background-color: #18181b;
+  --xy-minimap-mask-background-color: rgba(9, 9, 11, 0.7);
+}
+
+.react-flow__controls {
+  border-radius: 0.5rem;
+  overflow: hidden;
+  border: 1px solid var(--xy-controls-button-border-color);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.react-flow__minimap {
+  border-radius: 0.5rem;
+  overflow: hidden;
+  border: 1px solid var(--xy-controls-button-border-color);
+}
