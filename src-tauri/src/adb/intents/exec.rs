@@ -86,6 +86,15 @@ pub async fn verify_app_links(
 
 /// Queries `dumpsys activity activities` and extracts the top resumed activity.
 pub async fn get_top_activity(adb_bin: &str, serial: &str) -> Result<TopActivityInfo, String> {
+    // Filter on-device so we transfer ~300 bytes instead of several MB of dumpsys output.
+    let fast_cmd = "dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity|mFocusedApp' | head -n 8";
+    if let Ok(res) = run_adb_shell(adb_bin, serial, fast_cmd).await {
+        let info = parse_top_activity(&res.stdout);
+        if info.activity.is_some() || info.package_name.is_some() {
+            return Ok(info);
+        }
+    }
+
     let res = run_adb_shell(adb_bin, serial, "dumpsys activity activities").await?;
     let source = if !res.stdout.is_empty() {
         &res.stdout

@@ -1,10 +1,14 @@
+use std::time::Duration;
 use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
 
-use crate::adb::client::{run_adb, run_adb_bytes, run_adb_shell};
+use crate::adb::client::{run_adb_bytes, run_adb_shell};
 use crate::models::CommandResult;
 
 use super::xml::{extract_xml_payload, parse_ui_hierarchy_xml};
 use super::{parse_png_dimensions, UiDebugFlags, UiSnapshot};
+
+/// Maximum time to wait for `uiautomator dump` before returning screenshot-only.
+const UI_DUMP_TIMEOUT_SECS: u64 = 5;
 
 /// SYSPROPS_TRANSACTION tells ActivityManager to reload `debug.*` system properties immediately.
 const SYSPROPS_TRANSACTION: &str = "service call activity 1599295570";
@@ -18,56 +22,48 @@ fn normalize_overdraw_mode(raw: &str) -> String {
 }
 
 async fn dump_hierarchy_xml(adb_bin: &str, serial: &str) -> Result<String, String> {
-    // Primary fast path: dump directly to /dev/tty
-    let tty_res = run_adb(
-        adb_bin,
-        &["-s", serial, "exec-out", "uiautomator", "dump", "/dev/tty"],
-    )
-    .await;
-
-    if let Ok(res) = tty_res {
+    // Single-roundtrip fast path: --compressed skips redundant layout wrappers
+    // and avoids the slow failing /dev/tty attempt under `exec-out` on Android 12+.
+    let fast_cmd = "uiautomator dump --compressed /data/local/tmp/uidump.xml >/dev/null 2>&1 && cat /data/local/tmp/uidump.xml";
+    if let Ok(res) = run_adb_shell(adb_bin, serial, fast_cmd).await {
         if let Some(xml) = extract_xml_payload(&res.stdout) {
             return Ok(xml);
         }
     }
 
-    // Fallback: dump to /sdcard/window_dump.xml and read it back
-    let dump_res = run_adb_shell(
-        adb_bin,
-        serial,
-        "uiautomator dump /sdcard/window_dump.xml",
-    )
-    .await?;
-
-    if !dump_res.success {
-        return Err(format!(
-            "Failed to dump UI hierarchy: {}",
-            dump_res.message
-        ));
-    }
-
-    let cat_res = run_adb(
-        adb_bin,
-        &["-s", serial, "exec-out", "cat", "/sdcard/window_dump.xml"],
-    )
-    .await?;
-
-    extract_xml_payload(&cat_res.stdout).ok_or_else(|| {
+    // Fallback: uncompressed dump to /sdcard/window_dump.xml in a single shell call
+    let fallback_cmd =
+        "uiautomator dump /sdcard/window_dump.xml >/dev/null 2>&1 && cat /sdcard/window_dump.xml";
+    let res = run_adb_shell(adb_bin, serial, fallback_cmd).await?;
+    extract_xml_payload(&res.stdout).ok_or_else(|| {
         "uiautomator dump completed, but no valid <hierarchy> XML was returned.".to_string()
     })
 }
 
 pub async fn capture_ui_snapshot(adb_bin: &str, serial: &str) -> Result<UiSnapshot, String> {
     let screencap_args = ["-s", serial, "exec-out", "screencap", "-p"];
-    let (png_res, xml_res) = tokio::join!(
+    let (png_res, xml_timed) = tokio::join!(
         run_adb_bytes(adb_bin, &screencap_args),
-        dump_hierarchy_xml(adb_bin, serial),
+        tokio::time::timeout(
+            Duration::from_secs(UI_DUMP_TIMEOUT_SECS),
+            dump_hierarchy_xml(adb_bin, serial),
+        ),
     );
 
     let png_bytes = png_res.map_err(|e| format!("Failed to capture screenshot: {e}"))?;
-    let raw_xml = xml_res?;
 
-    let (root, node_count) = parse_ui_hierarchy_xml(&raw_xml)?;
+    // If uiautomator times out (e.g. infinite loading spinner/video) or fails,
+    // still return the screenshot immediately so capture/refresh never hangs.
+    let raw_xml = match xml_timed {
+        Ok(Ok(xml)) => xml,
+        _ => String::new(),
+    };
+
+    let (root, node_count) = if raw_xml.is_empty() {
+        (None, 0)
+    } else {
+        parse_ui_hierarchy_xml(&raw_xml).unwrap_or((None, 0))
+    };
 
     let (mut screen_width, mut screen_height) =
         parse_png_dimensions(&png_bytes).unwrap_or((0, 0));
